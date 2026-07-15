@@ -27,3 +27,5 @@ Smbl	Code p.	Name in ISO 10646		Cardinality	Label
 叕		Repetition of four.
 冖		Vertical composition, separated by "冖".
 ?		Unclear, seems compound but ...
+
+["好", "吅", "女", 位置编码, "子", 位置编码, "VND", "/", "女"]
