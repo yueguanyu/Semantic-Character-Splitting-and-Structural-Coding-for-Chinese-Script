@@ -2505,7 +2505,7 @@ Expected: `明[30]:日[40]:月` or similar valid output.
 Run: `python -m chinese_decompose 晶`
 Expected: `晶[10]:日[20]:日[40]:日`.
 
-- [ ] **Step 14: Commit**
+- [ ] **Step 13.4: Commit**
 
 ```bash
 git add src/chinese_decompose/data/
