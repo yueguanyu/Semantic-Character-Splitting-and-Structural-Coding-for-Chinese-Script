@@ -4,6 +4,8 @@ __pycache__/
 *$py.class
 *.so
 .Python
+
+# Build / distribution / packaging
 build/
 develop-eggs/
 dist/
@@ -17,17 +19,20 @@ sdist/
 var/
 wheels/
 *.egg-info/
-.installed.cfg
+*.egg-info
 *.egg
 MANIFEST
+.installed.cfg
 
 # Virtual envs
 .venv/
 venv/
 env/
 ENV/
+.env
+.env.local
 
-# Test / coverage
+# Test / coverage / type-checker caches
 .pytest_cache/
 .coverage
 .coverage.*
@@ -35,10 +40,34 @@ htmlcov/
 .tox/
 .cache
 coverage.xml
+coverage.txt
 *.cover
+.hypothesis/
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
 
-# IDE
+# IDEs / editors
 .idea/
 .vscode/
+.vscode-test/
 *.swp
+*.swo
+*~
 .DS_Store
+Thumbs.db
+
+# AI tooling session data
+.aider*
+.claude/
+.superpowers/
+
+# Project-specific scratch
+/dist/
+
+# Logs / runtime
+*.log
+*.pid
+*.seed
+*.pid.lock
