@@ -52,9 +52,12 @@ VALID_POSITIONS: frozenset[int] = frozenset({
 # Composition table (spec §2.3): (parent, child) -> composed position.
 # Missing keys are geometrically invalid and raise CompositionError at runtime.
 COMPOSE_TABLE: dict[tuple[int, int], int] = {
-    # 00 (center) row
+    # 00 (center) row — center passes any valid position through unchanged.
     (0, 0): 0, (0, 10): 10, (0, 20): 20, (0, 30): 30, (0, 40): 40,
     (0, 50): 50, (0, 60): 60, (0, 70): 70, (0, 80): 80,
+    (0, 14): 14, (0, 16): 16, (0, 34): 34, (0, 36): 36,
+    (0, 90): 90, (0, 91): 91, (0, 92): 92, (0, 93): 93, (0, 94): 94,
+    (0, 95): 95, (0, 96): 96, (0, 97): 97, (0, 99): 99,
 
     # 10 (top) row
     (10, 0): 10, (10, 10): 10, (10, 30): 50, (10, 40): 60,
