@@ -1,5 +1,22 @@
 # Decomposition Logic
 
+
+
+---
+
+## 中文摘要
+
+`cjk-semantic-split` 把一个 CJK 字符变成结构化 `DecompositionTree` 的过程分四步：
+
+1. **数据查找** — `Loader` 按补丁 > l3 > l2 > l1 顺序匹配四级 JSON 数据，找出该字符的一层拆解（不递归）。
+2. **递归展开** — 拆解中每个非基本字符继续向下找；同时**沿父位置组合子位置**（用 `⊙` 表）。
+3. **节点保留** —`read_structure` 把所有非基本字符作为中间节点保留（`采` 在 `踩` 内部作为独立节点）。`decompose` 的 DSL 路径把中间节点压扁，只保留原子 + 合成后的位置。
+4. **数据流**：`JSON → Loader → 递归 walker → DecompositionTree → DSL/JSON/Tree`。
+
+详细算法、worked 例子 `踩 → 足 + 采 → 爪 + 木`、错误处理表见下方正文。
+
+---
+
 This document describes how `cjk-semantic-split` turns any input character into a structured `DecompositionTree`. It walks through the data pipeline, the recursive algorithm, and the worked example `踩 → 足 + 采 → 爪 + 木`.
 
 ## 1. End-to-End Data Flow

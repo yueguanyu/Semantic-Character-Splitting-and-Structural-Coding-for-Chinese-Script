@@ -1,5 +1,40 @@
 # cjk-semantic-split
 
+
+
+---
+
+## 中文简介
+
+`cjk-semantic-split` 是一个 Python 库，用于将**任意 CJK 统一表意文字**递归拆分为原子部件，并使用 **9 宫格 2 位数字空间编码**标记每个组件的位置。
+
+**核心特性**
+
+- **递归拆解**：例如 `踩 → 足 + 采 → 爪 + 木`，中间非叶节点（如 `采`）完整保留
+- **位置编码**：每个组件的 2 位数字代号（`00/10/20/30/40` 四个基本方位 + `50/60/70/80` 四个角方位 + `14/16/34/36` 四分拆壁 + `90–99` 包围框）
+- **组合算子 `⊙`**：父子位置按空间几何合成（详见 [`docs/component-position-encoding.md`](docs/component-position-encoding.md)）
+- **多重数据源**：内置四级 — Unihan kIDS / wikimedia Commons / 下一层采集 / 手工修补
+- **零运行时依赖**：纯 Python
+
+**主要 API**
+
+- `decompose(text)` → 字符串（默认 JSON 输出）
+- `read_structure(text)` → `list[DecompositionTree]`，保留完整嵌套层级（包含中间非叶节点）
+- `python -m chinese_decompose <字符>` → 命令行
+
+```python
+from chinese_decompose import read_structure
+
+trees = read_structure("踩")
+# trees[0].atoms     == ('足', '爪', '木')
+# trees[0].positions == (30, 60, 80)
+# 采 作为中间节点保留在 children[1] 中
+```
+
+详细算法参见 [`docs/decomposition-logic.md`](docs/decomposition-logic.md)；完整位置编码表参见 [`docs/component-position-encoding.md`](docs/component-position-encoding.md)。
+
+---
+
 Recursive atomic decomposition of CJK characters with 9-grid spatial position encoding.
 
 ```bash

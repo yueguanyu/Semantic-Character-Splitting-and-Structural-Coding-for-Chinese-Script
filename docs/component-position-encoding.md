@@ -1,5 +1,33 @@
 # Component Position Encoding
 
+
+
+---
+
+## 中文摘要
+
+本文档规定 **9 宫格 2 位数字位置编码**，用于标记 CJK 汉字任意组件在所属字符框内的位置。`DecompositionTree` 的每个节点的 `position` 字段就是这些编码之一。
+
+**结构**：每位数字 `AB`：
+- `A` = 所在空间区域（基本方位 / 角象限 / 包围框）
+- `B` = 在该区域内的子分区；`0` 表示"整个原子槽位"
+
+**核心规则（口诀）**：
+
+| 位置 | 含义 |
+|------|------|
+| `00/10/20/30/40` | 中 / 上 / 下 / 左 / 右 |
+| `50/60/70/80` | 左上 / 右上 / 左下 / 右下 |
+| `14/16` | 上下三分拆（中间壁条）— 例：`目` |
+| `34/36` | 左右三分拆 — 例：`罒` |
+| `90–99` | 包围框壁（回/凵/匚/冂/.../匕） |
+
+**`⊙` 组合算子**：父子位置按空间几何合成。例如 `right(40) ⊙ top(10) = top-right(60)`。
+
+更多细节（含完整 10×10 组合表）见下方正文。
+
+---
+
 This document specifies the 9-grid 2-digit position encoding that locates every component of a CJK character within its enclosing frame. Every node in a `DecompositionTree` carries one of these codes as its `position: int` field.
 
 ## 1. Overview
