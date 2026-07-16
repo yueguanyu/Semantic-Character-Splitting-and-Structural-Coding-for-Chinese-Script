@@ -1,5 +1,5 @@
 """chinese_decompose: recursive atomic decomposition of CJK characters."""
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 from chinese_decompose.api import (
     DecompositionTree,
