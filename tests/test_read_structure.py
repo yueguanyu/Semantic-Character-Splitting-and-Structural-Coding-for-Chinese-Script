@@ -39,7 +39,7 @@ def _primitives():
 
 def test_read_structure_returns_list_per_char(fixture_loader):
     """One DecompositionTree per input character."""
-    trees = read_structure("踩好")
+    trees = read_structure("踩好", loader=fixture_loader)
     assert isinstance(trees, list)
     assert len(trees) == 2
     assert all(isinstance(t, DecompositionTree) for t in trees)
@@ -47,7 +47,7 @@ def test_read_structure_returns_list_per_char(fixture_loader):
 
 def test_read_structure_node_positions_attached(fixture_loader):
     """Each node carries its 2-digit position code (the structural identifier)."""
-    trees = read_structure("踩")
+    trees = read_structure("踩", loader=fixture_loader)
     tree = trees[0]
     # Root 踩 has no assigned position (None).
     assert tree.position is None
@@ -66,14 +66,14 @@ def test_read_structure_node_positions_attached(fixture_loader):
 
 def test_read_structure_atoms_and_positions(fixture_loader):
     """atoms and positions properties return flat DFS leaf lists."""
-    trees = read_structure("踩")
+    trees = read_structure("踩", loader=fixture_loader)
     assert trees[0].atoms == ("足", "爪", "木")
     assert trees[0].positions == (30, 60, 80)
 
 
 def test_read_structure_primitive_returns_leaf(fixture_loader):
     """Primitive char returns a single-node tree (no children, leaf atom = self)."""
-    trees = read_structure("木")
+    trees = read_structure("木", loader=fixture_loader)
     assert len(trees) == 1
     tree = trees[0]
     assert tree.char == "木"
@@ -83,7 +83,7 @@ def test_read_structure_primitive_returns_leaf(fixture_loader):
 
 def test_read_structure_surround(fixture_loader):
     """Surround envelope renders with 9X code and center 0."""
-    trees = read_structure("囚")
+    trees = read_structure("囚", loader=fixture_loader)
     assert trees[0].char == "囚"
     assert trees[0].atoms == ("囗", "人")
     assert trees[0].positions == (90, 0)
@@ -92,12 +92,12 @@ def test_read_structure_surround(fixture_loader):
 def test_read_structure_strict_raises(fixture_loader):
     """Strict mode raises UnknownCharacterError on missing data."""
     with pytest.raises(UnknownCharacterError):
-        read_structure("不存在的字")
+        read_structure("不存在的字", loader=fixture_loader)
 
 
 def test_read_structure_non_strict_marker(fixture_loader):
     """Non-strict mode emits a marker tree ?[?]:? for unknown chars."""
-    trees = read_structure("好不踩", strict=False)
+    trees = read_structure("好不踩", strict=False, loader=fixture_loader)
     assert len(trees) == 3
     # Middle tree is the marker
     assert trees[1].char == "?"
@@ -105,8 +105,8 @@ def test_read_structure_non_strict_marker(fixture_loader):
 
 def test_read_structure_equivalent_to_decompose_as_tree(fixture_loader):
     """read_structure returns same result as decompose(text, as_tree=True)."""
-    a = read_structure("踩好")
-    b = decompose("踩好", as_tree=True)
+    a = read_structure("踩好", loader=fixture_loader)
+    b = decompose("踩好", as_tree=True, loader=fixture_loader)
     assert len(a) == len(b)
     for ta, tb in zip(a, b):
         assert ta.char == tb.char

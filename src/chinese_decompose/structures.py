@@ -112,6 +112,32 @@ COMPOSE_TABLE: dict[tuple[int, int], int] = {
     (95, 80): 80, (96, 80): 80, (97, 80): 80, (99, 80): 80,
 }
 
+# Symmetric extension: a surround child of any parent keeps its own slot,
+# because a surround is a container frame, not a positional slot. Spec §2.2
+# only formalizes the parent-is-surround direction; real CJK data (yi-bai/ids)
+# frequently nests surrounds (e.g. 日 ⿴口一 with 口 at 90 in any parent),
+# so we extend the rule to be bidirectional. Without this, real-data
+# decomposition paths raise CompositionError on (parent, surround)
+# combinations like (30, 90) that genuinely appear in CJK glyphs.
+for surround in (90, 91, 92, 93, 94, 95, 96, 97, 99):
+    for parent_row in (10, 20, 30, 40, 50, 60, 70, 80):
+        key = (parent_row, surround)
+        if key not in COMPOSE_TABLE:
+            COMPOSE_TABLE[key] = surround
+
+# Symmetric extension: a surround child of any parent keeps its own slot,
+# because a surround is a container frame, not a positional slot. Spec §2.2
+# only formalizes the parent-is-surround direction; real CJK data (yi-bai/ids)
+# frequently nests surrounds (e.g. 日 ⿴口一 with 口 at 90 in any parent),
+# so we extend the rule to be bidirectional. Without this, real-data
+# decomposition paths raise CompositionError on (parent, surround)
+# combinations like (30, 90) that genuinely appear in CJK glyphs.
+for surround in (90, 91, 92, 93, 94, 95, 96, 97, 99):
+    for parent_row in (10, 20, 30, 40, 50, 60, 70, 80):
+        key = (parent_row, surround)
+        if key not in COMPOSE_TABLE:
+            COMPOSE_TABLE[key] = surround
+
 
 def compose(parent: int, child: int) -> int:
     """Compose parent position with child position per spec §2.3 table.
