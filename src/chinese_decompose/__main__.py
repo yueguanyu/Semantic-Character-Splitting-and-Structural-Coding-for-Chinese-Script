@@ -25,8 +25,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--format",
         choices=["dsl", "json", "tree"],
-        default="dsl",
-        help="Output format (default: dsl).",
+        default="json",
+        help="Output format (default: json).",
     )
     parser.add_argument(
         "--no-strict",

@@ -57,7 +57,9 @@ class DecompositionTree:
         """Serialize to DSL format per spec §5.1.
 
         Staggered format: each segment's bracket carries the NEXT leaf's
-        position; the final leaf is bare. Primitives emit just the char.
+        position; the final leaf is bare. A single space is inserted between
+        every character (root or leaf) and its following bracketed position,
+        e.g. `踩 [30]:足 [60]:爪 [80]:木`. Primitives emit just the char.
         """
         if not self.children:
             return self.char
@@ -68,9 +70,9 @@ class DecompositionTree:
         if not leaf_positions:
             return self.char + ":" + ":".join(leaves)
 
-        parts: list[str] = [f"{self.char}[{leaf_positions[0]}]"]
+        parts: list[str] = [f"{self.char} [{leaf_positions[0]}]"]
         for i in range(len(leaves) - 1):
-            parts.append(f"{leaves[i]}[{leaf_positions[i + 1]}]")
+            parts.append(f"{leaves[i]} [{leaf_positions[i + 1]}]")
         parts.append(leaves[-1])
         return ":".join(parts)
 

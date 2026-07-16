@@ -19,8 +19,8 @@ def test_serialize_primitive():
 
 
 def test_serialize_two_cell():
-    """好 → 好[30]:女[40]:子."""
-    assert serialize_tree(make_two_cell()) == "好[30]:女[40]:子"
+    """好 → 好 [30]:女 [40]:子."""
+    assert serialize_tree(make_two_cell()) == "好 [30]:女 [40]:子"
 
 
 def test_serialize_nested():
@@ -30,7 +30,7 @@ def test_serialize_nested():
     木 = DecompositionTree(char="木", children=(), position=80)
     采 = DecompositionTree(char="采", children=(爪, 木), position=40)
     tree = DecompositionTree(char="踩", children=(足, 采))
-    assert serialize_tree(tree) == "踩[30]:足[60]:爪[80]:木"
+    assert serialize_tree(tree) == "踩 [30]:足 [60]:爪 [80]:木"
 
 
 def test_serialize_surround():
@@ -38,7 +38,7 @@ def test_serialize_surround():
     囗 = DecompositionTree(char="囗", children=(), position=90)
     人 = DecompositionTree(char="人", children=(), position=0)
     tree = DecompositionTree(char="囚", children=(囗, 人))
-    assert serialize_tree(tree) == "囚[90]:囗[0]:人"
+    assert serialize_tree(tree) == "囚 [90]:囗 [0]:人"
 
 
 def test_serialize_multiple_trees_joined():
@@ -57,13 +57,13 @@ def test_parse_primitive_string():
 
 
 def test_parse_two_cell():
-    tree = parse_dsl("好[30]:女[40]:子")
+    tree = parse_dsl("好 [30]:女 [40]:子")
     assert tree.char == "好"
     assert tree.atoms == ("女", "子")
 
 
 def test_parse_nested():
-    tree = parse_dsl("踩[30]:足[60]:爪[80]:木")
+    tree = parse_dsl("踩 [30]:足 [60]:爪 [80]:木")
     assert tree.char == "踩"
     assert sorted(tree.atoms) == sorted(["足", "爪", "木"])
 
@@ -71,7 +71,7 @@ def test_parse_nested():
 def test_parse_multi_char():
     """Multi-char input via parse_dsl_multi."""
     from chinese_decompose.dsl import parse_dsl_multi
-    trees = parse_dsl_multi("好[30]:女[40]:子|踩[30]:足[60]:爪[80]:木")
+    trees = parse_dsl_multi("好 [30]:女 [40]:子|踩 [30]:足 [60]:爪 [80]:木")
     assert len(trees) == 2
     assert trees[0].char == "好"
     assert trees[1].char == "踩"
@@ -79,9 +79,9 @@ def test_parse_multi_char():
 
 def test_parse_malformed_raises():
     with pytest.raises(MalformedDSLParseError):
-        parse_dsl("好[99]:女[abc]:子")  # 'abc' not a valid integer
+        parse_dsl("好 [99]:女 [abc]:子")  # 'abc' not a valid integer
     with pytest.raises(MalformedDSLParseError):
-        parse_dsl("好[30]女[40]子")  # missing colons
+        parse_dsl("好 [30]女 [40]子")  # missing colons
     with pytest.raises(MalformedDSLParseError):
         parse_dsl("")  # empty input
 

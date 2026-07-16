@@ -52,7 +52,7 @@ def test_tree_to_dsl_simple_two_cell():
     left = DecompositionTree(char="女", children=(), position=30)
     right = DecompositionTree(char="子", children=(), position=40)
     tree = DecompositionTree(char="好", children=(left, right))
-    assert tree.to_dsl() == "好[30]:女[40]:子"
+    assert tree.to_dsl() == "好 [30]:女 [40]:子"
 
 
 def test_tree_to_dsl_with_composed_positions():
@@ -64,4 +64,4 @@ def test_tree_to_dsl_with_composed_positions():
         char="踩",
         children=(足, DecompositionTree(char="采", children=(爪, 木), position=40)),
     )
-    assert tree.to_dsl() == "踩[30]:足[60]:爪[80]:木"
+    assert tree.to_dsl() == "踩 [30]:足 [60]:爪 [80]:木"

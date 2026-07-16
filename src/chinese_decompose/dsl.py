@@ -9,15 +9,16 @@ from chinese_decompose.errors import MalformedDSLParseError
 from chinese_decompose.structures import VALID_POSITIONS
 
 # Match a single char (CJK Unified + ASCII fallback) with optional [pos].
-# 1 char + optional `[<int>]` at the end of a segment.
-_SEGMENT_PATTERN = re.compile(r"^([一-鿿　-〿?])(?:\[(-?\d+)\])?$")
+# Allows an optional space between char and [pos] (user-facing format).
+_SEGMENT_PATTERN = re.compile(r"^([一-鿿　-〿?])\s*(?:\[(-?\d+)\])?$")
 
 
 def serialize_tree(tree: DecompositionTree) -> str:
     """Serialize a single DecompositionTree to DSL.
 
     Delegates to DecompositionTree.to_dsl() — same staggered format
-    (each segment's bracket is the NEXT leaf's position; last leaf is bare).
+    (each segment's bracket is the NEXT leaf's position; last leaf is bare)
+    with spaces between chars and brackets.
     """
     return tree.to_dsl()
 

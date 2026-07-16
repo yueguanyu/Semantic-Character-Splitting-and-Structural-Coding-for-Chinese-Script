@@ -20,11 +20,22 @@ def _run_cli(*args, primitives=None):
 
 
 def test_cli_basic_dsl_output():
-    """Default format is DSL."""
+    """--format dsl emits human-readable DSL with spaces."""
+    result = _run_cli("踩", "--format", "dsl")
+    assert result.returncode == 0
+    assert "踩 [30]" in result.stdout
+    assert "足 [60]" in result.stdout
+
+
+def test_cli_default_is_json():
+    """Default format is JSON."""
     result = _run_cli("踩")
     assert result.returncode == 0
-    assert "[30]" in result.stdout
-    assert "足" in result.stdout
+    # JSON output is parseable
+    import json as _json
+    data = _json.loads(result.stdout)
+    assert isinstance(data, list)
+    assert data[0]["char"] == "踩"
 
 
 def test_cli_json_output():

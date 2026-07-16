@@ -42,7 +42,7 @@ def _primitives():
 def test_decompose_returns_dsl_string(fixture_loader):
     """Primary API: decompose('踩') returns the DSL string."""
     result = decompose("踩")
-    assert result == "踩[30]:足[60]:爪[80]:木"
+    assert result == "踩 [30]:足 [60]:爪 [80]:木"
 
 
 def test_decompose_primitive(fixture_loader):
@@ -83,4 +83,4 @@ def test_decompose_non_strict_marker(fixture_loader):
 def test_decompose_surround_preserved(fixture_loader):
     """Surround characters decompose with 9X code."""
     result = decompose("囚")
-    assert result == "囚[90]:囗[0]:人"
+    assert result == "囚 [90]:囗 [0]:人"
