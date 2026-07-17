@@ -7,6 +7,7 @@ from typing import Iterable, Union
 from chinese_decompose.errors import UnknownCharacterError
 from chinese_decompose.loader import make_loader as _make_loader
 from chinese_decompose.primitives import is_primitive
+from chinese_decompose.script import normalize_script
 from chinese_decompose.split import split_one
 from chinese_decompose.structures import compose
 
@@ -81,8 +82,10 @@ class DecompositionTree:
 
 def decompose(
     text: str,
+    *,
     as_tree: bool = False,
     strict: bool = True,
+    script: str | None = None,
     loader=None,
 ) -> Union[str, list[DecompositionTree]]:
     """Decompose each character in `text` and return DSL string or list of trees.
@@ -93,6 +96,8 @@ def decompose(
                  If False (default), return the flat DSL string.
         strict: If True (default), raise UnknownCharacterError on missing data.
                 If False, emit `?[?]:?` markers.
+        script: One of ``"zh-Hans"`` (default), ``"zh-Hant"``, ``"cjk-ext"``.
+            Ignored when ``loader`` is provided.
         loader: Optional Loader instance. Defaults to singleton via make_loader().
 
     Returns:
@@ -100,7 +105,7 @@ def decompose(
         If as_tree=True: a list of DecompositionTree (one per char, in input order).
     """
     if loader is None:
-        loader = _make_loader()
+        loader = _make_loader(script=normalize_script(script))
 
     trees: list[DecompositionTree] = []
     for char in text:
@@ -128,7 +133,9 @@ def decompose(
 
 def read_structure(
     text: str,
+    *,
     strict: bool = True,
+    script: str | None = None,
     loader=None,
 ) -> list[DecompositionTree]:
     """Read the structural decomposition of each character in `text`.
@@ -153,6 +160,7 @@ def read_structure(
         strict: If True (default), raise :class:`UnknownCharacterError` on
             missing data. If False, emit ``?[?]:?`` marker trees in place
             of unknown chars.
+        script: Same as ``decompose``. Ignored when ``loader`` is provided.
         loader: Optional :class:`Loader` instance. Defaults to the singleton
             resolved by :func:`make_loader`.
 
@@ -187,7 +195,7 @@ def read_structure(
         ('采', 40)
     """
     if loader is None:
-        loader = _make_loader()
+        loader = _make_loader(script=normalize_script(script))
 
     trees: list[DecompositionTree] = []
     for char in text:
