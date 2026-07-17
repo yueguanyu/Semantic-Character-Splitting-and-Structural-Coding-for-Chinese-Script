@@ -72,11 +72,14 @@ def parse_dsl(dsl_str: str) -> DecompositionTree:
 
     Format: `<root>[<pos>]:<segment>:<segment>:...:<lastLeaf>`.
 
-    The last leaf is bare (no brackets). Earlier segments may also lack
-    brackets (treated as position=None). Parser is 1-level — produces a flat
-    tree where children are leaves (intermediate non-leaf nodes are not
-    reconstructed; full round-trip would need richer nesting logic, deferred
-    to a future task).
+    Staggered encoding: the bracket on character N carries the position of
+    character N+1 (the "next" character in the colon-separated stream). The
+    last character is bare (no bracket, no position). So for `踩 [30]:足 [60]:爪 [80]:木`,
+    positions are root=None, 足=30, 爪=60, 木=80.
+
+    Parser is 1-level — produces a flat tree where children are leaves
+    (intermediate non-leaf nodes are not reconstructed; full round-trip would
+    need richer nesting logic, deferred to a future task).
 
     Raises:
         MalformedDSLParseError: on empty input, missing/invalid chars,
@@ -95,27 +98,40 @@ def parse_dsl(dsl_str: str) -> DecompositionTree:
     root_char = root_match.group(1)
     if not _is_atom_char(root_char):
         raise MalformedDSLParseError(f"Invalid root char: {root_char!r}")
-    root_position = _parse_position(root_match.group(2))
+    # Root has no position of its own in the staggered encoding; the bracket
+    # on the root segment (if any) carries the first child's position.
+    root_position = None
 
-    # Detect malformed (missing/extra colons). Bare segments are allowed only
-    # for the very last one.
+    # Staggered encoding: bracket on segment N carries the position of the
+    # character at segment N+1 (the NEXT one in the stream). So child[i]
+    # gets its position from raw_segments[i] — the segment BEFORE the one
+    # currently being processed. The very last segment (last leaf) has no
+    # position.
     children: list[DecompositionTree] = []
-    for idx, seg in enumerate(raw_segments[1:], start=1):
-        last = idx == len(raw_segments) - 1
+    for i, seg in enumerate(raw_segments[1:], start=1):
+        last = i == len(raw_segments) - 1
         if not seg:
-            if last and idx == 1:
+            if last and i == 1:
                 # Just `好[30]:` — trailing colon, treat as 1-leaf tree
                 break
-            raise MalformedDSLParseError(f"Empty segment at index {idx}")
+            raise MalformedDSLParseError(f"Empty segment at index {i}")
         m = _SEGMENT_PATTERN.match(seg)
         if not m:
             raise MalformedDSLParseError(f"Invalid segment: {seg!r}")
         child_char = m.group(1)
         if not _is_atom_char(child_char):
             raise MalformedDSLParseError(f"Invalid segment char: {child_char!r}")
-        child_pos_raw = m.group(2)
-        if child_pos_raw is None and not last:
-            raise MalformedDSLParseError(f"Non-final segment missing position: {seg!r}")
+        # The position is taken from the PREVIOUS segment's bracket
+        # (raw_segments[i-1]). That bracket is the one we just processed.
+        prev_segment = raw_segments[i - 1]
+        prev_match = _SEGMENT_PATTERN.match(prev_segment)
+        if not prev_match:
+            raise MalformedDSLParseError(f"Invalid previous segment: {prev_segment!r}")
+        child_pos_raw = prev_match.group(2)
+        if child_pos_raw is None:
+            raise MalformedDSLParseError(
+                f"Previous segment missing position for child: {prev_segment!r}"
+            )
         child_position = _parse_position(child_pos_raw)
         children.append(
             DecompositionTree(char=child_char, children=(), position=child_position)

@@ -1,5 +1,4 @@
 """Tests for read_structure structural-read API."""
-import json
 import pytest
 
 from chinese_decompose import decompose, read_structure
@@ -12,20 +11,25 @@ from chinese_decompose.primitives import set_primitives, reset_primitives
 @pytest.fixture
 def fixture_loader(tmp_path):
     """Loader populated with hand-curated test entries (same fixture as decompose)."""
-    l1 = tmp_path / "l1.json"
-    l2 = tmp_path / "l2.json"
-    l3 = tmp_path / "l3.json"
-    patches = tmp_path / "patches.json"
-    l1.write_text('{"_meta":{},"囚":[["囗",90],["人",0]]}', encoding="utf-8")
-    l2.write_text("{}", encoding="utf-8")
-    l3.write_text(
-        '{"_meta":{},"好":[["女",30],["子",40]],'
-        '"采":[["爪",10],["木",20]],'
-        '"踩":[["足",30],["采",40]],'
-        '"森":[["木",10],["木",20],["木",40]]}',
+    l1 = tmp_path / "l1.txt"
+    l2 = tmp_path / "l2.txt"
+    l3 = tmp_path / "l3.txt"
+    patches = tmp_path / "patches.txt"
+    l1.write_text(
+        "# Test fixture (DSL format)\n# Format: <char>\\t<DSL>\n"
+        "囚\t囚 [90]:囗 [0]:人\n",
         encoding="utf-8",
     )
-    patches.write_text("{}", encoding="utf-8")
+    l2.write_text("# empty\n", encoding="utf-8")
+    l3.write_text(
+        "# Test fixture (DSL format)\n# Format: <char>\\t<DSL>\n"
+        "好\t好 [30]:女 [40]:子\n"
+        "采\t采 [10]:爪 [20]:木\n"
+        "踩\t踩 [30]:足 [40]:采\n"
+        "森\t森 [10]:木 [20]:木 [40]:木\n",
+        encoding="utf-8",
+    )
+    patches.write_text("# empty\n", encoding="utf-8")
     yield make_loader(l1_path=l1, l2_path=l2, l3_path=l3, patches_path=patches)
     clear_cache()
 

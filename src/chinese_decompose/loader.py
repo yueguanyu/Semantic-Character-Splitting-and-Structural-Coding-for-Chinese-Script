@@ -1,7 +1,6 @@
 """Multi-tier decomposition data loader with last-wins resolution."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -45,18 +44,6 @@ def _validate_entry(char: str, entries: Any) -> list[tuple[str, int]]:
     return result
 
 
-def _load_json(path: Path) -> dict[str, list[tuple[str, int]]]:
-    if not path.exists():
-        return {}
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    # Strip metadata
-    raw.pop("_meta", None)
-    out: dict[str, list[tuple[str, int]]] = {}
-    for char, entries in raw.items():
-        out[char] = _validate_entry(char, entries)
-    return out
-
-
 def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
     """Parse a DSL-format TXT decomposition file.
 
@@ -73,11 +60,16 @@ def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
     For a primitive char that happens to appear in a decomp file, the line
     may consist of just ``<char>`` (no DSL); that yields an empty children
     list, which the loader handles as "no decomposition needed".
+
+    Raises:
+        InvalidPositionCodeError: on a position code outside the valid 2-digit
+        set (e.g. `好 [999]:女` in the input).
     """
     if not path.exists():
         return {}
     # Local import to avoid pulling dsl.py during module init.
     from chinese_decompose.dsl import parse_dsl
+    from chinese_decompose.errors import InvalidPositionCodeError, MalformedDSLParseError
 
     out: dict[str, list[tuple[str, int]]] = {}
     for raw_line in path.read_text(encoding="utf-8").splitlines():
@@ -96,7 +88,14 @@ def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
         if not dsl_str:
             out[char] = []
             continue
-        tree = parse_dsl(dsl_str)
+        try:
+            tree = parse_dsl(dsl_str)
+        except MalformedDSLParseError as e:
+            # Translate "out-of-set" errors to InvalidPositionCodeError so the
+            # loader API still surfaces a single data-validation error class.
+            if "not in valid set" in str(e):
+                raise InvalidPositionCodeError(str(e)) from e
+            raise
         out[char] = [
             (c.char, c.position)
             for c in tree.children
@@ -123,16 +122,12 @@ class Loader:
     ):
         self._paths = (l1_path, l2_path, l3_path, patches_path)
         self._cache: dict[str, list[tuple[str, int]] | None] = {}
-        # Pre-load all data. Prefer DSL-format TXT (human-editable); fall
-        # back to JSON if .txt is missing so the loader can also handle
-        # older installments during a migration window. Whichever loads
-        # something wins; an empty file (just _meta) contributes nothing.
+        # All data is shipped as DSL-format TXT. Path arg is the canonical
+        # *.json name (kept for API symmetry); we always read the .txt sibling.
         def _load(path: Path) -> dict[str, list[tuple[str, int]]]:
             txt = path.with_suffix(".txt")
             if txt.exists() and txt.stat().st_size > 0:
                 return _load_dsl_txt(txt)
-            if path.exists() and path.stat().st_size > 0:
-                return _load_json(path)
             return {}
 
         l1 = _load(l1_path)

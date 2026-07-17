@@ -1,32 +1,28 @@
 """Primitive set: lookup and process-local override."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Iterable
 
-_DATA_JSON = Path(__file__).parent / "data" / "primitives.json"
 _DATA_TXT = Path(__file__).parent / "data" / "primitives.txt"
 
 
 def _load_primitives_default() -> frozenset[str]:
-    """Load the bundled primitive set.
+    """Load the bundled primitive set from primitives.txt.
 
-    Prefers the human-editable TXT format (one char per line, `#` comments).
-    Falls back to the legacy JSON for migration. Returns a frozenset.
+    Format: one character per line. Lines starting with `#` and blank lines
+    are comments/whitespace. Returns a frozenset.
     """
-    if _DATA_TXT.exists() and _DATA_TXT.stat().st_size > 0:
-        chars: list[str] = []
-        for raw in _DATA_TXT.read_text(encoding="utf-8").splitlines():
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            if len(line) == 1:
-                chars.append(line)
-        return frozenset(chars)
-    if _DATA_JSON.exists() and _DATA_JSON.stat().st_size > 0:
-        return frozenset(json.loads(_DATA_JSON.read_text(encoding="utf-8"))["primitives"])
-    return frozenset()
+    if not _DATA_TXT.exists() or _DATA_TXT.stat().st_size == 0:
+        return frozenset()
+    chars: list[str] = []
+    for raw in _DATA_TXT.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if len(line) == 1:
+            chars.append(line)
+    return frozenset(chars)
 
 
 _DEFAULT: frozenset[str] = _load_primitives_default()
