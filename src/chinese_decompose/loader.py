@@ -1,6 +1,7 @@
 """Multi-tier decomposition data loader with last-wins resolution per script."""
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +138,24 @@ def _legacy_paths(data_dir: Path, *, patches_path: Path | None) -> tuple[Path, .
     return tuple(paths)
 
 
+def _has_partition_data(paths: tuple[Path, ...]) -> bool:
+    """True if at least one non-patches partition file is non-empty.
+
+    ``decomp_patches.txt`` is an override layer, not a partition; presence
+    of only patches does not indicate the user has migrated to per-script
+    partition files.
+    """
+    for p in paths:
+        if p.name == "decomp_patches.txt":
+            continue
+        if p.exists() and p.stat().st_size > 0:
+            return True
+    return False
+
+
+_LEGACY_WARNED: bool = False
+
+
 class Loader:
     """Multi-tier decomposition loader for a single script region.
 
@@ -154,8 +173,40 @@ class Loader:
         *,
         patches_path: Path | None = None,
     ):
+        global _LEGACY_WARNED
         self.script = normalize_script(script)
-        self._paths = self._resolve(self.script, patches_path)
+        data = Path(__file__).parent / "data"
+        partition_files = _resolve_paths_for_script(
+            data, self.script, patches_path=patches_path
+        )
+        # If patches_path was supplied (tests / explicit override), the
+        # per-script files live in its parent directory, not in the bundled
+        # data dir. Re-resolve relative to that sibling directory so the
+        # presence check matches user-supplied fixtures.
+        if patches_path is not None:
+            sibling_files = _resolve_paths_for_script(
+                patches_path.parent, self.script, patches_path=patches_path
+            )
+            any_partition_present = _has_partition_data(sibling_files)
+        else:
+            any_partition_present = _has_partition_data(partition_files)
+        if any_partition_present:
+            if patches_path is not None:
+                self._paths = sibling_files
+            else:
+                self._paths = partition_files
+        else:
+            if not _LEGACY_WARNED:
+                warnings.warn(
+                    "Single-tier legacy data files (decomp_l1.txt etc.) are "
+                    "deprecated and will be removed in v0.4. Run "
+                    "`python scripts/classify.py` to migrate to per-script "
+                    "files.",
+                    DeprecationWarning,
+                    stacklevel=3,
+                )
+                _LEGACY_WARNED = True
+            self._paths = _legacy_paths(data, patches_path=patches_path)
         self._cache: dict[str, list[tuple[str, int]] | None] = {}
         self._merged: dict[str, list[tuple[str, int]]] = {}
         for path in self._paths:
@@ -211,5 +262,11 @@ def make_loader(
 
 
 def clear_cache() -> None:
-    """Reset all per-script loader singletons; next get() rebuilds from disk."""
+    """Reset all per-script loader singletons; next get() rebuilds from disk.
+
+    Also resets the ``_LEGACY_WARNED`` process-global so tests exercising the
+    legacy fallback path can reliably observe the ``DeprecationWarning``.
+    """
+    global _LEGACY_WARNED
     Loader._instance.clear()
+    _LEGACY_WARNED = False
