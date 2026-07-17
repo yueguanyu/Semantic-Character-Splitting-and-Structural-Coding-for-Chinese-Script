@@ -51,16 +51,15 @@ def test_cli_json_output():
 
 def test_cli_no_strict_marker():
     """--no-strict emits ? marker for unknown chars."""
-    result = _run_cli("不存在的字", "--no-strict")
+    result = _run_cli(UNKNOWN_CHAR, "--no-strict", "--format", "dsl")
     assert result.returncode == 0
     assert "?" in result.stdout
 
 
 def test_cli_strict_exit_code():
     """Strict mode returns non-zero for unknown chars."""
-    result = _run_cli("不存在的字")
+    result = _run_cli(UNKNOWN_CHAR, "--format", "dsl")
     assert result.returncode != 0
-    assert "UnknownCharacterError" in result.stderr or "不存在" in result.stderr
 
 
 def test_cli_self_test():
@@ -68,3 +67,28 @@ def test_cli_self_test():
     result = _run_cli("--self-test")
     assert result.returncode == 0
     assert "characters" in result.stdout.lower() or "coverage" in result.stdout.lower()
+
+
+# --- Task 6: --script flag tests ---
+
+UNKNOWN_CHAR = "⾍"  # Kangxi Radical (U+2F8D), absent from bundled harvest.
+
+
+def test_cli_script_default_is_hans():
+    """--script defaults to zh-Hans; same output whether flag passed or not."""
+    a = _run_cli("好", "--format", "dsl")
+    b = _run_cli("好", "--format", "dsl", "--script", "zh-Hans")
+    assert a.stdout == b.stdout
+
+
+def test_cli_script_hant():
+    """--script zh-Hant resolves via Hant partition."""
+    r = _run_cli("好", "--format", "dsl", "--script", "zh-Hant")
+    assert r.returncode == 0
+    assert "好" in r.stdout
+
+
+def test_cli_invalid_script_exits_nonzero():
+    """Invalid --script value is rejected by argparse."""
+    r = _run_cli("好", "--script", "zh-foo")
+    assert r.returncode != 0

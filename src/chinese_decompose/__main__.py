@@ -34,6 +34,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Emit ? markers for unknown characters instead of raising.",
     )
     parser.add_argument(
+        "--script",
+        choices=["zh-Hans", "zh-Hant", "cjk-ext"],
+        default="zh-Hans",
+        help="Script region for the data partition (default: zh-Hans).",
+    )
+    parser.add_argument(
         "--primitives",
         type=Path,
         help="Path to a JSON file overriding the primitive set.",
@@ -55,12 +61,12 @@ def _read_stdin() -> str:
     return sys.stdin.read().strip()
 
 
-def _format_dsl(text: str, strict: bool) -> str:
-    return decompose(text, strict=strict)
+def _format_dsl(text: str, strict: bool, script: str) -> str:
+    return decompose(text, strict=strict, script=script)
 
 
-def _format_json(text: str, strict: bool) -> str:
-    trees = decompose(text, as_tree=True, strict=strict)
+def _format_json(text: str, strict: bool, script: str) -> str:
+    trees = decompose(text, as_tree=True, strict=strict, script=script)
     out = []
     for tree in trees:
         out.append({
@@ -72,19 +78,19 @@ def _format_json(text: str, strict: bool) -> str:
     return json.dumps(out, ensure_ascii=False, indent=2)
 
 
-def _format_tree(text: str, strict: bool) -> str:
-    trees = decompose(text, as_tree=True, strict=strict)
+def _format_tree(text: str, strict: bool, script: str) -> str:
+    trees = decompose(text, as_tree=True, strict=strict, script=script)
     return "\n".join(repr(t) for t in trees)
 
 
-def _self_test() -> str:
-    loader = make_loader()
+def _self_test(script: str) -> str:
+    loader = make_loader(script=script)
     total = len(loader)
     return (
         f"chinese_decompose self-test\n"
         f"  version: {__version__}\n"
+        f"  script: {script}\n"
         f"  characters indexed: {total}\n"
-        f"  tiers: 4 (l1, l2, l3, patches)\n"
     )
 
 
@@ -101,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
             set_primitives(data["primitives"])
 
     if args.self_test:
-        sys.stdout.write(_self_test())
+        sys.stdout.write(_self_test(args.script))
         return 0
 
     text = "".join(args.chars) if args.chars else _read_stdin()
@@ -112,11 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     strict = not args.no_strict
     try:
         if args.format == "dsl":
-            output = _format_dsl(text, strict)
+            output = _format_dsl(text, strict, args.script)
         elif args.format == "json":
-            output = _format_json(text, strict)
+            output = _format_json(text, strict, args.script)
         elif args.format == "tree":
-            output = _format_tree(text, strict)
+            output = _format_tree(text, strict, args.script)
         else:
             output = ""
     except UnknownCharacterError as e:
