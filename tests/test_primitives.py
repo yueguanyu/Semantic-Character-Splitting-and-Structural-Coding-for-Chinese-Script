@@ -13,10 +13,10 @@ from chinese_decompose.primitives import (
 
 @pytest.fixture(autouse=True)
 def _restore_default_primitives():
-    """Each test resets primitive override to None after running."""
-    prim_mod._OVERRIDE = None  # type: ignore[attr-defined]
+    """Each test resets primitive override after running."""
+    prim_mod.reset_primitives()
     yield
-    prim_mod._OVERRIDE = None  # type: ignore[attr-defined]
+    prim_mod.reset_primitives()
 
 
 def test_default_primitives_loaded_from_txt():
@@ -50,7 +50,7 @@ def test_set_primitives_does_not_persist_across_reset():
     """set_primitives() is process-local; resetting reveals bundled default."""
     set_primitives(["X"])
     assert is_primitive("X") is True
-    prim_mod._OVERRIDE = None  # type: ignore[attr-defined]
+    prim_mod.reset_primitives()
     # After clearing override, default returns
     assert is_primitive("X") is False
     assert is_primitive("木") is True
