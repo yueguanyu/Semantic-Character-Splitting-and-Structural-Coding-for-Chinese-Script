@@ -4,3 +4,4 @@
 # convention (each bracket carries the NEXT atom's position, last
 # atom is bare). Lines starting with # are comments.
 # Empty DSL after the tab means the character is primitive at this tier.
+丮	丮 [30]:手 [40]:乙
