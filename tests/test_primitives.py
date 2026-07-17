@@ -1,5 +1,4 @@
 """Tests for primitive-set lookup and override API."""
-import json
 from pathlib import Path
 
 import pytest
@@ -20,8 +19,8 @@ def _restore_default_primitives():
     prim_mod._OVERRIDE = None  # type: ignore[attr-defined]
 
 
-def test_default_primitives_loaded_from_json():
-    """The bundled primitives.json contains at least the documented examples."""
+def test_default_primitives_loaded_from_txt():
+    """The bundled primitives.txt contains at least the documented examples."""
     p = get_primitives()
     assert "木" in p
     assert "火" in p
@@ -57,11 +56,15 @@ def test_set_primitives_does_not_persist_across_reset():
     assert is_primitive("木") is True
 
 
-def test_default_primitives_file_is_valid_json():
-    """Sanity check: the bundled JSON parses cleanly with a list of strings."""
-    data_path = Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives.json"
+def test_default_primitives_file_is_valid_txt():
+    """Sanity check: the bundled primitives.txt parses as one char per line."""
+    data_path = Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives.txt"
     assert data_path.exists()
-    data = json.loads(data_path.read_text(encoding="utf-8"))
-    assert "primitives" in data
-    assert isinstance(data["primitives"], list)
-    assert all(isinstance(s, str) and len(s) == 1 for s in data["primitives"])
+    chars: list[str] = []
+    for raw in data_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        assert len(line) == 1, f"expected single-char line, got: {line!r}"
+        chars.append(line)
+    assert len(chars) >= 100

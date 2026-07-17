@@ -41,19 +41,19 @@ def _primitives():
 
 def test_decompose_returns_dsl_string(fixture_loader):
     """Primary API: decompose('踩') returns the DSL string."""
-    result = decompose("踩")
+    result = decompose("踩", loader=fixture_loader)
     assert result == "踩 [30]:足 [60]:爪 [80]:木"
 
 
 def test_decompose_primitive(fixture_loader):
     """Primitive returns just the char (no brackets)."""
-    result = decompose("木")
+    result = decompose("木", loader=fixture_loader)
     assert result == "木"
 
 
 def test_decompose_multi_char(fixture_loader):
     """Multiple chars are joined by |."""
-    result = decompose("好踩")
+    result = decompose("好踩", loader=fixture_loader)
     assert "|" in result
     parts = result.split("|")
     assert len(parts) == 2
@@ -61,7 +61,7 @@ def test_decompose_multi_char(fixture_loader):
 
 def test_decompose_as_tree_returns_list(fixture_loader):
     """as_tree=True returns a list (one tree per char)."""
-    trees = decompose("踩", as_tree=True)
+    trees = decompose("踩", as_tree=True, loader=fixture_loader)
     assert isinstance(trees, list)
     assert isinstance(trees[0], DecompositionTree)
     assert trees[0].char == "踩"
@@ -70,17 +70,17 @@ def test_decompose_as_tree_returns_list(fixture_loader):
 def test_decompose_strict_raises_on_unknown(fixture_loader):
     """Strict mode raises UnknownCharacterError."""
     with pytest.raises(UnknownCharacterError):
-        decompose("不存在的字")
+        decompose("不存在的字", loader=fixture_loader)
 
 
 def test_decompose_non_strict_marker(fixture_loader):
     """Non-strict mode returns ? marker for unknown chars."""
-    result = decompose("好不存的字踩", strict=False)
+    result = decompose("好不存的字踩", strict=False, loader=fixture_loader)
     # The marker emits `?[?]:?` for unknown chars
     assert "?" in result
 
 
 def test_decompose_surround_preserved(fixture_loader):
     """Surround characters decompose with 9X code."""
-    result = decompose("囚")
+    result = decompose("囚", loader=fixture_loader)
     assert result == "囚 [90]:囗 [0]:人"

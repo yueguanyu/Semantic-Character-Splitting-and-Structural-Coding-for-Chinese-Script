@@ -8,9 +8,36 @@ from chinese_decompose.api import DecompositionTree
 from chinese_decompose.errors import MalformedDSLParseError
 from chinese_decompose.structures import VALID_POSITIONS
 
-# Match a single char (CJK Unified + ASCII fallback) with optional [pos].
-# Allows an optional space between char and [pos] (user-facing format).
-_SEGMENT_PATTERN = re.compile(r"^([一-鿿　-〿?])\s*(?:\[(-?\d+)\])?$")
+# Match a single char (any Unicode code point) followed by optional
+# whitespace and an optional bracketed integer position. The character
+# classification is deferred to ``_is_atom_char`` so the regex stays simple.
+_SEGMENT_PATTERN = re.compile(
+    r"^(.)\s*(?:\[(-?\d+)\])?\s*$",
+    re.UNICODE,
+)
+
+
+def _is_atom_char(c: str) -> bool:
+    """Return True if ``c`` is an acceptable atom in a DSL segment.
+
+    Accepts the standard CJK blocks encountered in real-data:
+      - CJK Unified Ideographs (U+4E00–U+9FFF)
+      - CJK Unified Ideographs Extension A (U+3400–U+4DBF)
+      - CJK Compatibility Ideographs (U+F900–U+FAFF)
+      - CJK Unified Ideographs Extensions B–G (U+20000–U+2FFFF)
+    Plus the ASCII "?" sentinel used for ``?[?]:?`` markers.
+    """
+    if c == "?":
+        return True
+    if not c:
+        return False
+    cp = ord(c[0])
+    return (
+        0x3400 <= cp <= 0x4DBF   # Extension A
+        or 0x4E00 <= cp <= 0x9FFF  # Unified
+        or 0xF900 <= cp <= 0xFAFF  # Compatibility
+        or 0x20000 <= cp <= 0x2FFFF  # Extensions B–G + supplementary
+    )
 
 
 def serialize_tree(tree: DecompositionTree) -> str:
@@ -66,6 +93,8 @@ def parse_dsl(dsl_str: str) -> DecompositionTree:
     if not root_match:
         raise MalformedDSLParseError(f"Invalid root segment: {raw_segments[0]!r}")
     root_char = root_match.group(1)
+    if not _is_atom_char(root_char):
+        raise MalformedDSLParseError(f"Invalid root char: {root_char!r}")
     root_position = _parse_position(root_match.group(2))
 
     # Detect malformed (missing/extra colons). Bare segments are allowed only
@@ -82,6 +111,8 @@ def parse_dsl(dsl_str: str) -> DecompositionTree:
         if not m:
             raise MalformedDSLParseError(f"Invalid segment: {seg!r}")
         child_char = m.group(1)
+        if not _is_atom_char(child_char):
+            raise MalformedDSLParseError(f"Invalid segment char: {child_char!r}")
         child_pos_raw = m.group(2)
         if child_pos_raw is None and not last:
             raise MalformedDSLParseError(f"Non-final segment missing position: {seg!r}")

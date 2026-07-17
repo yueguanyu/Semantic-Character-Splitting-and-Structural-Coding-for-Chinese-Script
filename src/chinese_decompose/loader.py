@@ -57,6 +57,54 @@ def _load_json(path: Path) -> dict[str, list[tuple[str, int]]]:
     return out
 
 
+def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
+    """Parse a DSL-format TXT decomposition file.
+
+    Format: one non-blank, non-comment line per entry.
+        <char>\\t<DSL>
+
+    The DSL string is parsed via ``parse_dsl`` to recover the one-level
+    decomposition; the resulting tree's ``children`` becomes the entry value.
+
+    Blank lines, lines whose first non-whitespace is ``#``, and lines whose
+    char field is empty are skipped silently (forward-compat: future proof of
+    human-edited files).
+
+    For a primitive char that happens to appear in a decomp file, the line
+    may consist of just ``<char>`` (no DSL); that yields an empty children
+    list, which the loader handles as "no decomposition needed".
+    """
+    if not path.exists():
+        return {}
+    # Local import to avoid pulling dsl.py during module init.
+    from chinese_decompose.dsl import parse_dsl
+
+    out: dict[str, list[tuple[str, int]]] = {}
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if "\t" in raw_line:
+            char_str, dsl_str = raw_line.split("\t", 1)
+        else:
+            # No tab — whole line is the char (primitive with no children).
+            char_str, dsl_str = raw_line.strip(), ""
+        char = char_str.strip()
+        if len(char) != 1:
+            continue
+        dsl_str = dsl_str.strip()
+        if not dsl_str:
+            out[char] = []
+            continue
+        tree = parse_dsl(dsl_str)
+        out[char] = [
+            (c.char, c.position)
+            for c in tree.children
+            if c.position is not None
+        ]
+    return out
+
+
 class Loader:
     """Multi-tier decomposition loader.
 
@@ -75,11 +123,22 @@ class Loader:
     ):
         self._paths = (l1_path, l2_path, l3_path, patches_path)
         self._cache: dict[str, list[tuple[str, int]] | None] = {}
-        # Pre-load all data; raise on invalid codes
-        l1 = _load_json(l1_path)
-        l2 = _load_json(l2_path)
-        l3 = _load_json(l3_path)
-        patches = _load_json(patches_path)
+        # Pre-load all data. Prefer DSL-format TXT (human-editable); fall
+        # back to JSON if .txt is missing so the loader can also handle
+        # older installments during a migration window. Whichever loads
+        # something wins; an empty file (just _meta) contributes nothing.
+        def _load(path: Path) -> dict[str, list[tuple[str, int]]]:
+            txt = path.with_suffix(".txt")
+            if txt.exists() and txt.stat().st_size > 0:
+                return _load_dsl_txt(txt)
+            if path.exists() and path.stat().st_size > 0:
+                return _load_json(path)
+            return {}
+
+        l1 = _load(l1_path)
+        l2 = _load(l2_path)
+        l3 = _load(l3_path)
+        patches = _load(patches_path)
         self._merged = {}
         for char in l1:
             self._merged[char] = l1[char]
