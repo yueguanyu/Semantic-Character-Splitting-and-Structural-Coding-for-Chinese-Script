@@ -1,23 +1,36 @@
-"""Multi-tier decomposition data loader with last-wins resolution."""
+"""Multi-tier decomposition data loader with last-wins resolution per script."""
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
 from chinese_decompose.errors import InvalidPositionCodeError
+from chinese_decompose.script import normalize_script
 from chinese_decompose.structures import VALID_POSITIONS
 
 _TIER_FILES: dict[str, Path | None] = {}
 
+_LEGACY_FILES: tuple[str, ...] = (
+    "decomp_l1.txt", "decomp_l2.txt", "decomp_l3.txt", "decomp_patches.txt",
+)
 
-def _resolve_default_paths() -> tuple[Path, Path, Path, Path]:
-    data = Path(__file__).parent / "data"
-    return (
-        data / "decomp_l1.json",
-        data / "decomp_l2.json",
-        data / "decomp_l3.json",
-        data / "decomp_patches.json",
-    )
+# Per-script partition file map (relative to data dir, last-wins order).
+_SCRIPT_FILES: dict[str, tuple[str, ...]] = {
+    "zh-Hans": (
+        "decomp_zh-Hans-general.txt",
+        "decomp_zh-Hans-rare.txt",
+        "decomp_patches.txt",
+    ),
+    "zh-Hant": (
+        "decomp_zh-Hant-general.txt",
+        "decomp_zh-Hant-rare.txt",
+        "decomp_patches.txt",
+    ),
+    "cjk-ext": (
+        "decomp_cjk-ext.txt",
+        "decomp_patches.txt",
+    ),
+}
 
 
 def _validate_entry(char: str, entries: Any) -> list[tuple[str, int]]:
@@ -45,13 +58,10 @@ def _validate_entry(char: str, entries: Any) -> list[tuple[str, int]]:
 
 
 def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
-    """Parse a DSL-format TXT decomposition file.
+    """Parse a DSL-format TXT decomposition file (see base spec §4.2).
 
     Format: one non-blank, non-comment line per entry.
         <char>\\t<DSL>
-
-    The DSL string is parsed via ``parse_dsl`` to recover the one-level
-    decomposition; the resulting tree's ``children`` becomes the entry value.
 
     Blank lines, lines whose first non-whitespace is ``#``, and lines whose
     char field is empty are skipped silently (forward-compat: future proof of
@@ -63,7 +73,7 @@ def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
 
     Raises:
         InvalidPositionCodeError: on a position code outside the valid 2-digit
-        set (e.g. `好 [999]:女` in the input).
+            set (e.g. `好 [999]:女` in the input).
     """
     if not path.exists():
         return {}
@@ -104,45 +114,69 @@ def _load_dsl_txt(path: Path) -> dict[str, list[tuple[str, int]]]:
     return out
 
 
-class Loader:
-    """Multi-tier decomposition loader.
+def _resolve_paths_for_script(
+    data_dir: Path, script: str, *, patches_path: Path | None
+) -> tuple[Path, ...]:
+    """Resolve per-script file paths in last-wins order."""
+    names = _SCRIPT_FILES[script]
+    paths = [data_dir / name for name in names]
+    if patches_path is not None:
+        # Replace any bundled patches.txt with the user-supplied one.
+        paths = [
+            patches_path if p.name == "decomp_patches.txt" else p for p in paths
+        ]
+    return tuple(paths)
 
-    Resolution order: patches > l3 > l2 > l1 (last-wins).
-    Caches results in-process; call clear_cache() to reset.
+
+def _legacy_paths(data_dir: Path, *, patches_path: Path | None) -> tuple[Path, ...]:
+    paths = [data_dir / name for name in _LEGACY_FILES]
+    if patches_path is not None:
+        paths = [
+            patches_path if p.name == "decomp_patches.txt" else p for p in paths
+        ]
+    return tuple(paths)
+
+
+class Loader:
+    """Multi-tier decomposition loader for a single script region.
+
+    Resolution order within a script: patches > rare > general
+    (for cjk-ext: patches > cjk-ext). Per-script singleton via
+    ``make_loader``. Caches results in-process; call ``clear_cache()``
+    to reset.
     """
 
-    _instance: "Loader | None" = None
+    _instance: dict[str, "Loader | None"] = {}
 
     def __init__(
         self,
-        l1_path: Path,
-        l2_path: Path,
-        l3_path: Path,
-        patches_path: Path,
+        script: str = "zh-Hans",
+        *,
+        patches_path: Path | None = None,
     ):
-        self._paths = (l1_path, l2_path, l3_path, patches_path)
+        self.script = normalize_script(script)
+        self._paths = self._resolve(self.script, patches_path)
         self._cache: dict[str, list[tuple[str, int]] | None] = {}
-        # All data is shipped as DSL-format TXT. Path arg is the canonical
-        # *.json name (kept for API symmetry); we always read the .txt sibling.
-        def _load(path: Path) -> dict[str, list[tuple[str, int]]]:
-            txt = path.with_suffix(".txt")
-            if txt.exists() and txt.stat().st_size > 0:
-                return _load_dsl_txt(txt)
-            return {}
+        self._merged: dict[str, list[tuple[str, int]]] = {}
+        for path in self._paths:
+            if not path.exists() or path.stat().st_size == 0:
+                continue
+            partial = _load_dsl_txt(path)
+            for char, decomp in partial.items():
+                self._merged[char] = decomp
 
-        l1 = _load(l1_path)
-        l2 = _load(l2_path)
-        l3 = _load(l3_path)
-        patches = _load(patches_path)
-        self._merged = {}
-        for char in l1:
-            self._merged[char] = l1[char]
-        for char in l2:
-            self._merged[char] = l2[char]
-        for char in l3:
-            self._merged[char] = l3[char]
-        for char in patches:
-            self._merged[char] = patches[char]
+    @staticmethod
+    def _resolve(
+        script: str, patches_path: Path | None
+    ) -> tuple[Path, ...]:
+        # When a patches_path is supplied (typically by tests or explicit
+        # user override), resolve sibling per-script files from its parent
+        # directory; otherwise fall back to the bundled data dir.
+        if patches_path is not None:
+            data = patches_path.parent
+        else:
+            data = Path(__file__).parent / "data"
+        return _resolve_paths_for_script(data, script, patches_path=patches_path)
 
     def get(self, char: str) -> list[tuple[str, int]] | None:
         """Return one-level decomposition for `char`, or None if unknown."""
@@ -157,30 +191,25 @@ class Loader:
 
 
 def make_loader(
-    l1_path: Path | None = None,
-    l2_path: Path | None = None,
-    l3_path: Path | None = None,
+    *,
+    script: str | None = None,
     patches_path: Path | None = None,
 ) -> Loader:
-    """Construct (or return cached singleton) Loader instance."""
-    if (
-        l1_path is None
-        and l2_path is None
-        and l3_path is None
-        and patches_path is None
+    """Construct (or return cached singleton) Loader instance for `script`.
+
+    `script=None` resolves to `"zh-Hans"`.
+    """
+    normalized = normalize_script(script)
+    cached = Loader._instance.get(normalized)
+    if cached is not None and cached._paths == Loader._resolve(
+        normalized, patches_path
     ):
-        p1, p2, p3, pp = _resolve_default_paths()
-    else:
-        d1, d2, d3, dp = _resolve_default_paths()
-        p1 = l1_path or d1
-        p2 = l2_path or d2
-        p3 = l3_path or d3
-        pp = patches_path or dp
-    Loader._instance = Loader(p1, p2, p3, pp)
-    return Loader._instance
+        return cached
+    loader = Loader(script=normalized, patches_path=patches_path)
+    Loader._instance[normalized] = loader
+    return loader
 
 
 def clear_cache() -> None:
-    """Reset loader cache; next get() rebuilds from JSON."""
-    if Loader._instance is not None:
-        Loader._instance._cache.clear()
+    """Reset all per-script loader singletons; next get() rebuilds from disk."""
+    Loader._instance.clear()
