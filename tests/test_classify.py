@@ -1,11 +1,13 @@
 """Tests for the offline script classifier (spec §5)."""
 import textwrap
 
+import pytest
+
 from scripts.classify import ClassifyResult, classify
 
 
-def test_classify_general_vs_rare_split(tmp_path):
-    """Chars in the GF table go to *-general, others to *-rare."""
+def test_classify_general_only_drops_rare_chars(tmp_path):
+    """v0.3.0: chars outside GF 0013-2013 are excluded from any partition."""
     harvest = tmp_path / "harvest.txt"
     harvest.write_text(
         textwrap.dedent("""\
@@ -18,12 +20,36 @@ def test_classify_general_vs_rare_split(tmp_path):
     gf.write_text("好\n", encoding="utf-8")
     out_dir = tmp_path / "out"
     out_dir.mkdir()
-    result = classify(harvest, out_dir, gf_table=gf)
+    classify(harvest, out_dir, gf_table=gf)
     general = (out_dir / "decomp_zh-Hans-general.txt").read_text(encoding="utf-8")
-    rare = (out_dir / "decomp_zh-Hans-rare.txt").read_text(encoding="utf-8")
     assert "好" in general
-    assert "罕" in rare
-    assert isinstance(result, ClassifyResult)
+    assert "罕" not in general
+    # Rare file no longer exists in output dir.
+    assert not (out_dir / "decomp_zh-Hans-rare.txt").exists()
+
+
+def test_classify_max_primitives_exceeded_raises(tmp_path):
+    """--max-primitives cap is a hard limit; exceeding it exits with non-zero."""
+    harvest = tmp_path / "harvest.txt"
+    # 5 chars, none in GF table; no decompositions, so all 5 become primitives.
+    # Force the cap to 3 by passing max_primitives.
+    harvest.write_text(
+        textwrap.dedent("""\
+        ⿰
+        ⿱
+        ⿲
+        ⿳
+        ⿴
+        """),
+        encoding="utf-8",
+    )
+    gf = tmp_path / "gf.tsv"
+    gf.write_text("", encoding="utf-8")  # empty GF → all chars are non-general
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    # All 5 chars end up as primitives (no composite heads). Cap=3 must trip.
+    with pytest.raises(SystemExit):
+        classify(harvest, out_dir, gf_table=gf, max_primitives=3)
 
 
 def test_classify_hant_substitute_chars(tmp_path):
