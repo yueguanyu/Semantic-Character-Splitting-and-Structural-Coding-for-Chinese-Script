@@ -304,7 +304,7 @@ def _write_primitive_files(
     buckets: dict[str, list[tuple[str, str]]],
     *,
     legacy_primitives: set[str] | None = None,
-    max_primitives: int = 300,
+    max_primitives: int = 214,
 ) -> None:
     """Emit three primitive partition files using the atom-not-head rule.
 
@@ -316,7 +316,7 @@ def _write_primitive_files(
     set to keep file size predictable). Otherwise the rule applies directly
     to the harvest atoms.
 
-    Caps enforced per script: ``max_primitives`` (default 300). Exceeding
+    Caps enforced per script: ``max_primitives`` (default 214). Exceeding
     the cap raises ``SystemExit(1)`` with a clear message; the implementer
     must curate further or raise the cap explicitly.
     """
@@ -397,12 +397,12 @@ def classify(
     variants_path: Path | None = None,
     primitives_path: Path | None = None,
     include_rare: bool = False,
-    max_primitives: int = 300,
+    max_primitives: int = 214,
 ) -> ClassifyResult:
     """Partition ``harvest_path`` into per-script files under ``output_dir``.
 
     v0.3.0: ``include_rare`` defaults to False; ``max_primitives`` defaults
-    to 300. Both are keyword-only.
+    to 214. Both are keyword-only.
 
     Parameters
     ----------
@@ -431,7 +431,7 @@ def classify(
         revisions will re-enable ``*-rare.txt`` partitions; for now the
         rare tier is dropped and chars outside GF 0013-2013 are excluded.
     max_primitives
-        Hard cap on primitive count per script (default 300). Exceeding
+        Hard cap on primitive count per script (default 214). Exceeding
         the cap raises ``SystemExit(1)`` from ``_write_primitive_files``.
 
     Returns
@@ -535,8 +535,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--max-primitives",
         type=int,
-        default=300,
-        help="Hard cap on primitive count per script (default 300).",
+        default=214,
+        help="Hard cap on primitive count per script (default 214).",
     )
     args = p.parse_args(argv)
 
