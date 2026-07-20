@@ -123,11 +123,11 @@ For unknown chars, raise or skip:
 from chinese_decompose import decompose, UnknownCharacterError
 
 try:
-    decompose("罕")  # outside GF 0013-2013
+    decompose("龘")  # outside GF 0013-2013
 except UnknownCharacterError:
     print("not in dictionary")
 
-decompose("罕", strict=False)  # → '?[?]:?'
+decompose("龘", strict=False)  # → '?[?]:?'
 ```
 
 ## API Reference
@@ -161,7 +161,7 @@ decompose("罕", strict=False)  # → '?[?]:?'
 from chinese_decompose import encode_codec, decode_codec
 
 encoded = encode_codec("好字")
-# '好,37,30,38,40|字,57,10,38,20'
+# '好,37,30,38,40|字,39,10,38,20'
 print(decode_codec(encoded))
 # '好字'
 ```
