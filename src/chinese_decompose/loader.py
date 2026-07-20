@@ -129,7 +129,11 @@ def _resolve_paths_for_script(
 
 
 def _legacy_paths(data_dir: Path, *, patches_path: Path | None) -> tuple[Path, ...]:
-    paths = [data_dir / name for name in _LEGACY_FILES]
+    if patches_path is not None:
+        base = patches_path.parent
+    else:
+        base = data_dir
+    paths = [base / name for name in _LEGACY_FILES]
     if patches_path is not None:
         paths = [
             patches_path if p.name == "decomp_patches.txt" else p for p in paths
@@ -171,41 +175,48 @@ class Loader:
         script: str = "zh-Hans",
         *,
         patches_path: Path | None = None,
+        legacy_paths: tuple[Path, ...] | None = None,
     ):
         global _LEGACY_WARNED
         self.script = normalize_script(script)
         data = Path(__file__).parent / "data"
-        partition_files = _resolve_paths_for_script(
-            data, self.script, patches_path=patches_path
-        )
-        # If patches_path was supplied (tests / explicit override), the
-        # per-script files live in its parent directory, not in the bundled
-        # data dir. Re-resolve relative to that sibling directory so the
-        # presence check matches user-supplied fixtures.
-        if patches_path is not None:
-            sibling_files = _resolve_paths_for_script(
-                patches_path.parent, self.script, patches_path=patches_path
+        # If explicit legacy paths were supplied (legacy callers using
+        # l1_path/l2_path/l3_path kwargs), bypass the per-script partition
+        # detection entirely and use the supplied paths directly.
+        if legacy_paths is not None:
+            self._paths = legacy_paths
+        else:
+            partition_files = _resolve_paths_for_script(
+                data, self.script, patches_path=patches_path
             )
-            any_partition_present = _has_partition_data(sibling_files)
-        else:
-            any_partition_present = _has_partition_data(partition_files)
-        if any_partition_present:
+            # If patches_path was supplied (tests / explicit override), the
+            # per-script files live in its parent directory, not in the bundled
+            # data dir. Re-resolve relative to that sibling directory so the
+            # presence check matches user-supplied fixtures.
             if patches_path is not None:
-                self._paths = sibling_files
-            else:
-                self._paths = partition_files
-        else:
-            if not _LEGACY_WARNED:
-                warnings.warn(
-                    "Single-tier legacy data files (decomp_l1.txt etc.) are "
-                    "deprecated and will be removed in v0.4. Run "
-                    "`python scripts/classify.py` to migrate to per-script "
-                    "files.",
-                    DeprecationWarning,
-                    stacklevel=3,
+                sibling_files = _resolve_paths_for_script(
+                    patches_path.parent, self.script, patches_path=patches_path
                 )
-                _LEGACY_WARNED = True
-            self._paths = _legacy_paths(data, patches_path=patches_path)
+                any_partition_present = _has_partition_data(sibling_files)
+            else:
+                any_partition_present = _has_partition_data(partition_files)
+            if any_partition_present:
+                if patches_path is not None:
+                    self._paths = sibling_files
+                else:
+                    self._paths = partition_files
+            else:
+                if not _LEGACY_WARNED:
+                    warnings.warn(
+                        "Single-tier legacy data files (decomp_l1.txt etc.) are "
+                        "deprecated and will be removed in v0.4. Run "
+                        "`python scripts/classify.py` to migrate to per-script "
+                        "files.",
+                        DeprecationWarning,
+                        stacklevel=3,
+                    )
+                    _LEGACY_WARNED = True
+                self._paths = _legacy_paths(data, patches_path=patches_path)
         self._cache: dict[str, list[tuple[str, int]] | None] = {}
         self._merged: dict[str, list[tuple[str, int]]] = {}
         for path in self._paths:
@@ -244,12 +255,53 @@ def make_loader(
     *,
     script: str | None = None,
     patches_path: Path | None = None,
+    # Legacy kwargs (deprecated; slated for removal in v0.4).
+    l1_path: Path | None = None,
+    l2_path: Path | None = None,
+    l3_path: Path | None = None,
 ) -> Loader:
     """Construct (or return cached singleton) Loader instance for `script`.
 
     `script=None` resolves to `"zh-Hans"`.
+
+    The ``l1_path``/``l2_path``/``l3_path`` kwargs are legacy and deprecated
+    (slated for removal in v0.4). When supplied they emit a
+    :class:`DeprecationWarning` and force the loader to use the legacy
+    single-tier file layout directly from the supplied paths (with bundled
+    defaults for any that are None).
     """
+    legacy_kwargs_provided = any(p is not None for p in (l1_path, l2_path, l3_path))
+    if legacy_kwargs_provided:
+        warnings.warn(
+            "Passing l1_path/l2_path/l3_path to make_loader is deprecated "
+            "and will be removed in v0.4. Use script=... and/or patches_path "
+            "with the per-script partition files instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
     normalized = normalize_script(script)
+    if legacy_kwargs_provided:
+        data = Path(__file__).parent / "data"
+        legacy_default_dir = data
+        resolved_l1 = l1_path if l1_path is not None else (legacy_default_dir / "decomp_l1.txt")
+        resolved_l2 = l2_path if l2_path is not None else (legacy_default_dir / "decomp_l2.txt")
+        resolved_l3 = l3_path if l3_path is not None else (legacy_default_dir / "decomp_l3.txt")
+        legacy_paths_list: list[Path] = [resolved_l1, resolved_l2, resolved_l3]
+        if patches_path is not None:
+            legacy_paths_list.append(patches_path)
+        else:
+            legacy_paths_list.append(legacy_default_dir / "decomp_patches.txt")
+        legacy_paths = tuple(legacy_paths_list)
+        # Bypass the singleton cache: legacy callers always want a fresh
+        # loader instance bound to their explicit files.
+        loader = Loader(
+            script=normalized,
+            patches_path=patches_path,
+            legacy_paths=legacy_paths,
+        )
+        return loader
+
     cached = Loader._instance.get(normalized)
     if cached is not None and cached._paths == Loader._resolve(
         normalized, patches_path

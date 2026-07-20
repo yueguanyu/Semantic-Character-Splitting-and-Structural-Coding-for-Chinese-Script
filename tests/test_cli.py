@@ -21,31 +21,31 @@ def _run_cli(*args, primitives=None):
 
 def test_cli_basic_dsl_output():
     """--format dsl emits human-readable DSL with spaces."""
-    result = _run_cli("踩", "--format", "dsl")
+    result = _run_cli("字", "--format", "dsl")
     assert result.returncode == 0
-    assert "踩 [30]" in result.stdout
-    assert "足 [60]" in result.stdout
+    assert "字 [10]" in result.stdout
+    assert "宀 [20]" in result.stdout
 
 
 def test_cli_default_is_json():
     """Default format is JSON."""
-    result = _run_cli("踩")
+    result = _run_cli("字")
     assert result.returncode == 0
     # JSON output is parseable
     import json as _json
     data = _json.loads(result.stdout)
     assert isinstance(data, list)
-    assert data[0]["char"] == "踩"
+    assert data[0]["char"] == "字"
 
 
 def test_cli_json_output():
     """--format json emits parseable JSON."""
-    result = _run_cli("踩", "--format", "json")
+    result = _run_cli("字", "--format", "json")
     assert result.returncode == 0
     data = json.loads(result.stdout)
     # JSON output is a list of trees; first entry has the char
     assert isinstance(data, list)
-    assert data[0]["char"] == "踩"
+    assert data[0]["char"] == "字"
     assert "atoms" in data[0]
 
 
