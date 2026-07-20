@@ -4,12 +4,12 @@ import pathlib
 import chinese_decompose
 
 
-def test_version_is_0_4_0():
-    assert chinese_decompose.__version__ == "0.4.0"
+def test_version_is_0_5_0():
+    assert chinese_decompose.__version__ == "0.5.0"
 
 
 def test_pyproject_version_matches():
     pyproject = pathlib.Path(__file__).resolve().parent.parent / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
     m = re.search(r'version\s*=\s*"([^"]+)"', text)
-    assert m and m.group(1) == "0.4.0"
+    assert m and m.group(1) == "0.5.0"

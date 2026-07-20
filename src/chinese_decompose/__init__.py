@@ -1,5 +1,5 @@
 """chinese_decompose: recursive atomic decomposition of 汉字 (Chinese characters)."""
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from chinese_decompose.api import (
     DecompositionTree,
