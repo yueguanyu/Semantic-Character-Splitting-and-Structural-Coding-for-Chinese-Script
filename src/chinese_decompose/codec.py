@@ -18,8 +18,7 @@ Examples (Kangxi IDs: 一=0, 丨=1, ..., 女=37, 子=38, 木=91):
 from __future__ import annotations
 
 from chinese_decompose.api import decompose, read_structure
-from chinese_decompose.errors import UnknownCharacterError
-from chinese_decompose.primitives import get_primitive_by_id, get_primitive_id
+from chinese_decompose.primitives import get_primitive_id
 
 
 _UNKNOWN_MARKER = "?"
@@ -27,8 +26,6 @@ _UNKNOWN_MARKER = "?"
 
 def _encode_char(char: str, script: str, strict: bool) -> str:
     """Encode a single char into the ID-based format."""
-    from chinese_decompose.api import _marker_tree
-
     trees = read_structure(char, strict=strict, script=script)
     tree = trees[0]
     if tree.char == _UNKNOWN_MARKER:
@@ -71,7 +68,8 @@ def encode(
         A compact string of the form ``好,37,30,38,40|字,57,10,38,20``.
 
     Raises:
-        UnknownCharacterError: when ``strict=True`` and any char is unknown.
+        UnknownCharacterError: when ``strict=True`` and any char is unknown
+            (propagated from ``read_structure``).
     """
     return "|".join(_encode_char(c, script, strict) for c in text)
 
