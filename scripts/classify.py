@@ -283,28 +283,76 @@ def _extract_atoms(dsl: str) -> set[str]:
     return atoms
 
 
+def _load_legacy_primitives(path: Path | None) -> set[str]:
+    """Read the legacy single-tier ``primitives.txt`` source list.
+
+    Each non-comment, non-blank line contributes one single-character
+    primitive. Multi-char lines are skipped (the legacy format is strictly
+    one char per line). Returns an empty set when the path is missing.
+    """
+    chars: set[str] = set()
+    if path is None or not path.exists():
+        return chars
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if len(line) == 1 and _is_cjk_ideograph(line):
+            chars.add(line)
+    return chars
+
+
 def _write_primitive_files(
     output_dir: Path,
     buckets: dict[str, list[tuple[str, str]]],
+    *,
+    legacy_primitives: set[str] | None = None,
 ) -> None:
     """Emit the three primitive partition files.
 
-    In v0.3 every atom appearing in a Hans or Hant decomposition is added
-    to both ``primitives_zh-Hans.txt`` and ``primitives_zh-Hant.txt`` (the
-    form-ambiguous common set). ``primitives_cjk-ext.txt`` is left empty —
-    cjk-ext primitive partition is deferred to v0.3.1.
-    """
-    atoms: set[str] = set()
-    for bucket in ("zh-Hans-general", "zh-Hans-rare",
-                   "zh-Hant-general", "zh-Hant-rare"):
-        for _, dsl in buckets.get(bucket, []):
-            atoms |= _extract_atoms(dsl)
+    When ``legacy_primitives`` is supplied (the curated atomic set from the
+    legacy ``primitives.txt``), it is partitioned across Hans and Hant
+    using script attribution inferred from the decomposition buckets: a
+    primitive that appears as a character in a Hans bucket (general or
+    rare) is emitted in ``primitives_zh-Hans.txt``; likewise for Hant. A
+    primitive that appears in neither bucket set is *form-ambiguous* and is
+    emitted in both (mirroring the §5.1 algorithm for ambiguous chars).
+    ``primitives_cjk-ext.txt`` is left empty — cjk-ext primitive partition
+    is deferred to v0.3.1.
 
-    sorted_atoms = sorted(atoms, key=ord)
-    for fname in ("primitives_zh-Hans.txt", "primitives_zh-Hant.txt"):
+    When ``legacy_primitives`` is ``None`` (the legacy source list is not
+    available), the previous behaviour is preserved as a fallback: every
+    atom appearing in a Hans or Hant decomposition is added to both
+    ``primitives_zh-Hans.txt`` and ``primitives_zh-Hant.txt``.
+    """
+    if legacy_primitives is None:
+        atoms: set[str] = set()
+        for bucket in ("zh-Hans-general", "zh-Hans-rare",
+                       "zh-Hant-general", "zh-Hant-rare"):
+            for _, dsl in buckets.get(bucket, []):
+                atoms |= _extract_atoms(dsl)
+        hans_prims = hant_prims = sorted(atoms, key=ord)
+    else:
+        hans_chars = _all_hans_chars(buckets)
+        hant_chars = _all_hant_chars(buckets)
+        hans_prims = sorted(
+            {c for c in legacy_primitives
+             if c in hans_chars or c not in hant_chars},
+            key=ord,
+        )
+        hant_prims = sorted(
+            {c for c in legacy_primitives
+             if c in hant_chars or c not in hans_chars},
+            key=ord,
+        )
+
+    for fname, prims in (
+        ("primitives_zh-Hans.txt", hans_prims),
+        ("primitives_zh-Hant.txt", hant_prims),
+    ):
         with open(output_dir / fname, "w", encoding="utf-8") as f:
             f.write(_AUTO_HEADER)
-            for c in sorted_atoms:
+            for c in prims:
                 f.write(c + "\n")
 
     # cjk-ext primitives deferred to v0.3.1 — header only.
@@ -313,12 +361,29 @@ def _write_primitive_files(
         f.write("# cjk-ext primitive set deferred to v0.3.1\n")
 
 
+def _bucket_chars(
+    buckets: dict[str, list[tuple[str, str]]], bucket: str
+) -> set[str]:
+    return {char for char, _ in buckets.get(bucket, [])}
+
+
+def _all_hans_chars(buckets: dict[str, list[tuple[str, str]]]) -> set[str]:
+    return (_bucket_chars(buckets, "zh-Hans-general")
+            | _bucket_chars(buckets, "zh-Hans-rare"))
+
+
+def _all_hant_chars(buckets: dict[str, list[tuple[str, str]]]) -> set[str]:
+    return (_bucket_chars(buckets, "zh-Hant-general")
+            | _bucket_chars(buckets, "zh-Hant-rare"))
+
+
 def classify(
     harvest_path: Path,
     output_dir: Path,
     *,
     gf_table: Path | None = None,
     variants_path: Path | None = None,
+    primitives_path: Path | None = None,
 ) -> ClassifyResult:
     """Partition ``harvest_path`` into per-script files under ``output_dir``.
 
@@ -338,6 +403,12 @@ def classify(
         Optional path to Unihan ``Unihan_Variants.txt``. When absent, the
         classifier falls back to the harvest-substitute heuristic (see
         ``_classify``).
+    primitives_path
+        Optional path to the legacy curated ``primitives.txt``. When
+        supplied, the emitted ``primitives_<script>.txt`` files are
+        partitioned from this authoritative atomic set rather than
+        re-derived from DSL atoms (which would over-broadly include
+        composite chars).
 
     Returns
     -------
@@ -347,6 +418,7 @@ def classify(
     """
     gf_chars = _load_gf_table(gf_table)
     simplified, traditional = _load_simplified_traditional_pairs(variants_path)
+    legacy_primitives = _load_legacy_primitives(primitives_path)
 
     result = ClassifyResult()
     buckets: dict[str, list[tuple[str, str]]] = {b: [] for b in _BUCKET_FILES}
@@ -384,7 +456,11 @@ def classify(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     _write_decomp_files(output_dir, buckets)
-    _write_primitive_files(output_dir, buckets)
+    _write_primitive_files(
+        output_dir,
+        buckets,
+        legacy_primitives=legacy_primitives or None,
+    )
 
     return result
 
@@ -418,6 +494,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Path to Unihan Unihan_Variants.txt.",
     )
+    p.add_argument(
+        "--primitives",
+        type=Path,
+        default=None,
+        help="Path to legacy primitives.txt (curated atomic set to partition).",
+    )
     args = p.parse_args(argv)
 
     if not args.input.exists():
@@ -429,6 +511,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir,
         gf_table=args.gf_table,
         variants_path=args.variants,
+        primitives_path=args.primitives,
     )
     print(
         "classify: "
