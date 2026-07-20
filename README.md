@@ -81,16 +81,21 @@ python -m chinese_decompose 踩 --format tree   # repr() of nested trees
 python -m chinese_decompose --self-test         # coverage report
 ```
 
-## Data Sources
+## Scope (v0.3.0)
 
-Decomposition data is bundled for offline use. Coverage extends across four tiers:
+The bundled data covers the **通用规范汉字表 (GF 0013-2013)** — 8,105 chars
+mandated by the PRC Ministry of Education for general Chinese text — plus a
+CJK-extended partition (header-only in v0.3.0; populated in v0.3.1). The
+primitive (基础偏旁部首) set is capped at **214 entries** per script.
 
-- Tier 1 (Unihan kIDS): ~21k chars
-- Tier 2 (wikimedia Commons): ~22k chars
-- Tier 3 (next-layer harvest): ~80k chars
-- Tier 4 (manual patches): dispute-case overrides
+Bundled data files (`src/chinese_decompose/data/`):
 
-Last-wins resolution: patches > l3 > l2 > l1.
+- `decomp_zh-Hans-general.txt` — simplified GF 0013-2013 (~8k chars)
+- `decomp_zh-Hant-general.txt` — traditional GF 0013-2013 (~8k chars)
+- `decomp_cjk-ext.txt` — JP/KR special-use (header-only in v0.3.0)
+- `decomp_patches.txt` — manual overrides (wins over all)
+- `primitives_zh-Hans.txt` / `primitives_zh-Hant.txt` — ≤ 214 each
+- `primitives_cjk-ext.txt` — header-only in v0.3.0
 
 ## Configuration
 
