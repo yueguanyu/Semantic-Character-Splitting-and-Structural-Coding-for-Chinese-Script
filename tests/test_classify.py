@@ -29,27 +29,39 @@ def test_classify_general_only_drops_rare_chars(tmp_path):
 
 
 def test_classify_max_primitives_exceeded_raises(tmp_path):
-    """--max-primitives cap is a hard limit; exceeding it exits with non-zero."""
+    """--max-primitives cap is a hard limit; exceeding it raises SystemExit."""
+    # Build a harvest with 5 chars, each having a 2-atom DSL, so atoms = 10 unique chars.
     harvest = tmp_path / "harvest.txt"
-    # 5 chars, none in GF table; no decompositions, so all 5 become primitives.
-    # Force the cap to 3 by passing max_primitives.
     harvest.write_text(
         textwrap.dedent("""\
-        ⿰
-        ⿱
-        ⿲
-        ⿳
-        ⿴
+        好\t好 [30]:女 [40]:子
+        坏\t坏 [30]:木 [40]:土
+        妙\t妙 [30]:女 [40]:少
+        妙\t妙 [30]:女 [40]:小
+        妥\t妥 [30]:女 [40]:寸
         """),
         encoding="utf-8",
     )
+    # GF table empty → no chars are general; everything is rare/excluded.
     gf = tmp_path / "gf.tsv"
-    gf.write_text("", encoding="utf-8")  # empty GF → all chars are non-general
+    gf.write_text("", encoding="utf-8")
+    # Provide a legacy primitives list with 5 entries; atom-not-head rule will
+    # intersect with it. With max_primitives=3 and the intersection still >3,
+    # the cap must trip. (Implementation detail: when no GF table is supplied,
+    # every char in harvest still routes through `_classify` and the
+    # atom-not-head rule computes primitives from atoms across the buckets.)
+    legacy = tmp_path / "prims.txt"
+    legacy.write_text("女\n子\n木\n土\n少\n", encoding="utf-8")
     out_dir = tmp_path / "out"
     out_dir.mkdir()
-    # All 5 chars end up as primitives (no composite heads). Cap=3 must trip.
     with pytest.raises(SystemExit):
-        classify(harvest, out_dir, gf_table=gf, max_primitives=3)
+        classify(
+            harvest,
+            out_dir,
+            gf_table=gf,
+            primitives_path=legacy,
+            max_primitives=3,
+        )
 
 
 def test_classify_hant_substitute_chars(tmp_path):
