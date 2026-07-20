@@ -57,8 +57,8 @@ def test_set_primitives_does_not_persist_across_reset():
 
 
 def test_default_primitives_file_is_valid_txt():
-    """Sanity check: the bundled primitives.txt parses as one char per line."""
-    data_path = Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives.txt"
+    """Sanity check: bundled primitives_zh-Hans.txt parses as one char per line."""
+    data_path = Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives_zh-Hans.txt"
     assert data_path.exists()
     chars: list[str] = []
     for raw in data_path.read_text(encoding="utf-8").splitlines():

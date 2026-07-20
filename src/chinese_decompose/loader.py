@@ -26,10 +26,6 @@ _SCRIPT_FILES: dict[str, tuple[str, ...]] = {
         "decomp_zh-Hant-general.txt",
         "decomp_patches.txt",
     ),
-    "cjk-ext": (
-        "decomp_cjk-ext.txt",
-        "decomp_patches.txt",
-    ),
 }
 
 
@@ -162,10 +158,9 @@ _LEGACY_WARNED: bool = False
 class Loader:
     """Multi-tier decomposition loader for a single script region.
 
-    Resolution order within a script: patches > rare > general
-    (for cjk-ext: patches > cjk-ext). Per-script singleton via
-    ``make_loader``. Caches results in-process; call ``clear_cache()``
-    to reset.
+    Resolution order within a script: patches > general.
+    Per-script singleton via ``make_loader``. Caches results in-process;
+    call ``clear_cache()`` to reset.
     """
 
     _instance: dict[str, "Loader | None"] = {}

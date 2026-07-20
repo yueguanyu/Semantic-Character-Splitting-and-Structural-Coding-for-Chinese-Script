@@ -75,27 +75,27 @@ Every component sits at a 2-digit position code: cardinals (`10/20/30/40`), sing
 ## CLI
 
 ```bash
-python -m chinese_decompose 踩                  # JSON output (default)
-python -m chinese_decompose 踩 --format dsl    # DSL string
-python -m chinese_decompose 踩 --format tree   # repr() of nested trees
+python -m chinese_decompose 好                  # JSON output (default)
+python -m chinese_decompose 好 --format dsl    # DSL string
+python -m chinese_decompose 好 --format tree   # repr() of nested trees
+python -m chinese_decompose 好 --script zh-Hant  # traditional
 python -m chinese_decompose --self-test         # coverage report
 ```
 
-## Scope (v0.3.0)
+## Scope (v0.4.0)
 
 The bundled data covers the **通用规范汉字表 (GF 0013-2013)** — 8,105 chars
-mandated by the PRC Ministry of Education for general Chinese text — plus a
-CJK-extended partition (header-only in v0.3.0; populated in v0.3.1). The
-primitive (基础偏旁部首) set is capped at **214 entries** per script.
+mandated by the PRC Ministry of Education for general Chinese text — and
+nothing else. CJK (中日韩) support is removed: only 汉字 简体/繁体 remain.
+The primitive (基础偏旁部首) set is the canonical **康熙字典 214 部首**,
+identical in both Hans and Hant files.
 
 Bundled data files (`src/chinese_decompose/data/`):
 
 - `decomp_zh-Hans-general.txt` — simplified GF 0013-2013 (~8k chars)
 - `decomp_zh-Hant-general.txt` — traditional GF 0013-2013 (~8k chars)
-- `decomp_cjk-ext.txt` — JP/KR special-use (header-only in v0.3.0)
 - `decomp_patches.txt` — manual overrides (wins over all)
-- `primitives_zh-Hans.txt` / `primitives_zh-Hant.txt` — ≤ 214 each
-- `primitives_cjk-ext.txt` — header-only in v0.3.0
+- `primitives_zh-Hans.txt` / `primitives_zh-Hant.txt` — 214 Kangxi radicals each
 
 ## Configuration
 

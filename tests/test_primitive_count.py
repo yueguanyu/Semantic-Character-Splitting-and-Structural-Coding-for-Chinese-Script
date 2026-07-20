@@ -24,7 +24,6 @@ def test_primitives_hant_count_under_cap():
     assert n <= MAX_PRIMITIVES, f"primitives_zh-Hant.txt has {n} entries (cap {MAX_PRIMITIVES})"
 
 
-def test_primitives_cjk_ext_count_under_cap():
-    """cjk-ext is header-only in v0.3.0; ≤ cap trivially."""
-    n = _count_non_comment_lines(DATA / "primitives_cjk-ext.txt")
-    assert n <= MAX_PRIMITIVES
+def test_primitives_cjk_ext_file_absent():
+    """v0.3.x: cjk-ext partition files removed."""
+    assert not (DATA / "primitives_cjk-ext.txt").exists()

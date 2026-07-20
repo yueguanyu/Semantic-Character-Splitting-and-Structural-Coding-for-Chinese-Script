@@ -4,10 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
-from chinese_decompose.script import DEFAULT_SCRIPT, normalize_script
+from chinese_decompose.script import normalize_script
 
 _DATA_DIR = Path(__file__).parent / "data"
-_LEGACY_PRIMITIVES = _DATA_DIR / "primitives.txt"
 
 
 def _script_primitive_path(script: str) -> Path:
@@ -27,23 +26,13 @@ def _load_primitives_file(path: Path) -> frozenset[str]:
     return frozenset(chars)
 
 
-def _load_default_for_script(script: str) -> frozenset[str]:
-    path = _script_primitive_path(script)
-    if path.exists():
-        return _load_primitives_file(path)
-    # Legacy fallback: bundled primitives.txt is shared.
-    if script == DEFAULT_SCRIPT and _LEGACY_PRIMITIVES.exists():
-        return _load_primitives_file(_LEGACY_PRIMITIVES)
-    return frozenset()
-
-
 # default[script] computed once at import; override[script] mutable per process.
 _DEFAULT: dict[str, frozenset[str]] = {
-    script: _load_default_for_script(script)
-    for script in ("zh-Hans", "zh-Hant", "cjk-ext")
+    script: _load_primitives_file(_script_primitive_path(script))
+    for script in ("zh-Hans", "zh-Hant")
 }
 _OVERRIDE: dict[str, frozenset[str] | None] = {
-    script: None for script in ("zh-Hans", "zh-Hant", "cjk-ext")
+    script: None for script in ("zh-Hans", "zh-Hant")
 }
 
 
@@ -78,7 +67,7 @@ def is_primitive(char: str, *, script: str | None = None) -> bool:
 
 
 def reset_primitives(*, script: str | None = None) -> None:
-    """Clear override(s). `script=None` resets all three scripts."""
+    """Clear override(s). `script=None` resets all known scripts."""
     if script is None:
         for s in _OVERRIDE:
             _OVERRIDE[s] = None

@@ -1,6 +1,0 @@
-# chinese-decompose Tier 2 (placeholder, harvest pending)
-# Format per line: <char>\t<DSL>
-# where DSL is the output of decompose(<char>) using the staggered
-# convention (each bracket carries the NEXT atom's position, last
-# atom is bare). Lines starting with # are comments.
-# Empty DSL after the tab means the character is primitive at this tier.

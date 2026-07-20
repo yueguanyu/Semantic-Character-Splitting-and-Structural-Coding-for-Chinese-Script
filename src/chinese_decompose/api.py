@@ -96,7 +96,7 @@ def decompose(
                  If False (default), return the flat DSL string.
         strict: If True (default), raise UnknownCharacterError on missing data.
                 If False, emit `?[?]:?` markers.
-        script: One of ``"zh-Hans"`` (default), ``"zh-Hant"``, ``"cjk-ext"``.
+        script: One of ``"zh-Hans"`` (default) or ``"zh-Hant"``.
             Ignored when ``loader`` is provided.
         loader: Optional Loader instance. Defaults to singleton via make_loader().
 

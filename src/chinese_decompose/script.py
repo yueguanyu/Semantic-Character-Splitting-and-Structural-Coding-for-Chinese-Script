@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 
-VALID_SCRIPTS: frozenset[str] = frozenset({"zh-Hans", "zh-Hant", "cjk-ext"})
+VALID_SCRIPTS: frozenset[str] = frozenset({"zh-Hans", "zh-Hant"})
 DEFAULT_SCRIPT: str = "zh-Hans"
 
 

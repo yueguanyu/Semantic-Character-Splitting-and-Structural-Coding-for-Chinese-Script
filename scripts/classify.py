@@ -4,20 +4,17 @@ Reads a harvested decomposition file (e.g. ``decomp_l1.txt`` produced by
 ``scripts/harvest.py`` from yi-bai/ids) and emits the per-script partition
 files described in spec §3:
 
-    decomp_zh-Hans-general.txt   decomp_zh-Hans-rare.txt
-    decomp_zh-Hant-general.txt   decomp_zh-Hant-rare.txt
-    decomp_cjk-ext.txt
+    decomp_zh-Hans-general.txt
+    decomp_zh-Hant-general.txt
 
     primitives_zh-Hans.txt
     primitives_zh-Hant.txt
-    primitives_cjk-ext.txt
 
 Classification rules (spec §5.1):
 
-  1. **General vs rare** — a character that appears in the GF 0013-2013
-     通用规范汉字表 table is *general*; otherwise it is *rare*. The GF table
-     is supplied via the ``gf_table`` argument (a TSV file produced by
-     Task 8).
+  1. **GF membership** — a character that appears in the GF 0013-2013
+     通用规范汉字表 table is *in scope*; otherwise it is dropped from
+     the partition. The GF table is supplied via the ``gf_table`` argument.
   2. **Hans vs Hant attribution** — driven by Unihan ``kSimplifiedVariant``
      and ``kTraditionalVariant`` records. If a character has
      ``kSimplifiedVariant`` then it is Hans (its target is Hant); if it has
@@ -28,9 +25,9 @@ Classification rules (spec §5.1):
      DSL is a single different CJK character is treated as a Hant
      *substitute* record (e.g. ``愛\\t爱`` — 愛 is the traditional form
      whose decomposition the harvest substitutes with the simplified form).
-  3. **cjk-ext** — spec §5.2 requires ``kJapanese`` / ``kKorean`` flags.
-     These are not fetched in v0.3; cjk-ext classification is deferred to
-     v0.3.1. The cjk-ext partition file is created empty (header only).
+
+v0.3.x: cjk-ext (Japan/Korea special-use) support removed. The classifier
+emits only the two Hans/Hant partition files.
 
 Output is **idempotent**: re-running on identical inputs yields byte-identical
 files. Entries are sorted by character codepoint before writing.
@@ -55,15 +52,13 @@ class ClassifyResult:
     ``hans_rare`` and ``hant_rare`` are kept as 0-typed fields for API
     backwards-compat with v0.3 callers; v0.3.0 no longer populates them.
     ``skipped`` counts harvest lines that could not be attributed to any
-    partition (multi-char keys, blank lines, etc.). ``cjk_ext`` is always 0
-    in v0.3.0 — cjk-ext classification is deferred to v0.3.1.
+    partition (multi-char keys, blank lines, etc.).
     """
 
     hans_general: int = 0
     hans_rare: int = 0       # 0 in v0.3.0; retained for API compat
     hant_general: int = 0
     hant_rare: int = 0       # 0 in v0.3.0; retained for API compat
-    cjk_ext: int = 0
     skipped: int = 0
 
 
@@ -160,9 +155,7 @@ def _classify(
     Tag grammar::
 
         <tag>           := <bucket> ("+" <bucket>)*
-        <bucket>        := "zh-Hans-general" | "zh-Hans-rare"
-                         | "zh-Hant-general" | "zh-Hant-rare"
-                         | "cjk-ext"
+        <bucket>        := "zh-Hans-general" | "zh-Hant-general"
 
     Rules (spec §5.1):
       * General-vs-rare tier comes from GF 0013-2013 table membership. When
@@ -177,18 +170,15 @@ def _classify(
       * Tie-breaker when no variants data is supplied: a harvest entry whose
         DSL is a single *different* CJK ideograph is treated as a Hant
         substitute record (e.g. ``愛\\ta` → 愛 is Hant).
-
-    cjk-ext rule (per §5.2) requires ``kJapanese`` / ``kKorean`` flags which
-    we do not fetch in v0.3; v0.3.1 will add that pass.
     """
     in_general = gf_table is None or char in gf_table
     is_simp = char in simplified
     is_trad = char in traditional
 
     if is_simp and not is_trad:
-        return "zh-Hans-general" if in_general else "zh-Hans-rare"
+        return "zh-Hans-general" if in_general else None
     if is_trad and not is_simp:
-        return "zh-Hant-general" if in_general else "zh-Hant-rare"
+        return "zh-Hant-general" if in_general else None
 
     # No variants data: apply the harvest-substitute heuristic. A harvest
     # entry whose DSL is a single *different* CJK ideograph is treated as a
@@ -201,21 +191,19 @@ def _classify(
             and _is_cjk_ideograph(sub)
             and sub != char
         ):
-            return "zh-Hant-general" if in_general else "zh-Hant-rare"
+            return "zh-Hant-general" if in_general else None
 
     return (
         "zh-Hans-general+zh-Hant-general"
         if in_general
-        else "zh-Hans-rare+zh-Hant-rare"
+        else None
     )
 
 
-# Map of bucket tag -> output filename. Rare tier dropped in v0.3.0.
-# cjk-ext present for completeness; v0.3.0 leaves it header-only.
+# Map of bucket tag -> output filename. v0.3.x: Hans + Hant only.
 _BUCKET_FILES: dict[str, str] = {
     "zh-Hans-general": "decomp_zh-Hans-general.txt",
     "zh-Hant-general": "decomp_zh-Hant-general.txt",
-    "cjk-ext":         "decomp_cjk-ext.txt",
 }
 
 # Header used for every auto-generated file. Keep stable for idempotency.
@@ -227,9 +215,6 @@ def _bump_result(result: ClassifyResult, bucket: str) -> None:
         result.hans_general += 1
     elif bucket == "zh-Hant-general":
         result.hant_general += 1
-    elif bucket == "cjk-ext":
-        result.cjk_ext += 1
-    # rare paths no longer used in v0.3.0; left as no-ops for API compat
 
 
 def _write_decomp_files(
@@ -371,11 +356,6 @@ def _write_primitive_files(
             f.write(_AUTO_HEADER)
             for c in prims:
                 f.write(c + "\n")
-
-    # cjk-ext primitives deferred to v0.3.1 — header only.
-    with open(output_dir / "primitives_cjk-ext.txt", "w", encoding="utf-8") as f:
-        f.write(_AUTO_HEADER)
-        f.write("# cjk-ext primitive set deferred to v0.3.1\n")
 
 
 def _bucket_chars(
@@ -562,7 +542,6 @@ def main(argv: list[str] | None = None) -> int:
         f"hans_rare={result.hans_rare} "
         f"hant_general={result.hant_general} "
         f"hant_rare={result.hant_rare} "
-        f"cjk_ext={result.cjk_ext} "
         f"skipped={result.skipped}"
     )
     return 0

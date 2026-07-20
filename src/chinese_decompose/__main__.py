@@ -35,7 +35,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--script",
-        choices=["zh-Hans", "zh-Hant", "cjk-ext"],
+        choices=["zh-Hans", "zh-Hant"],
         default="zh-Hans",
         help="Script region for the data partition (default: zh-Hans).",
     )

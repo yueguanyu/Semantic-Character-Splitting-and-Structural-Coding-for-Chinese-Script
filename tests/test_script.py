@@ -3,7 +3,7 @@ from chinese_decompose.script import VALID_SCRIPTS, DEFAULT_SCRIPT, normalize_sc
 
 
 def test_valid_scripts_value():
-    assert VALID_SCRIPTS == frozenset({"zh-Hans", "zh-Hant", "cjk-ext"})
+    assert VALID_SCRIPTS == frozenset({"zh-Hans", "zh-Hant"})
 
 
 def test_default_script_is_hans():
