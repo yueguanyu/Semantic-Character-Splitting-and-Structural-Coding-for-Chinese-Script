@@ -306,47 +306,50 @@ def _write_primitive_files(
     legacy_primitives: set[str] | None = None,
     max_primitives: int = 214,
 ) -> None:
-    """Emit three primitive partition files using the atom-not-head rule.
+    """Emit three primitive partition files.
 
-    Spec §4: a character is primitive iff it appears as an atom in some
-    partition AND is not itself a composite head in any partition.
-
-    When ``legacy_primitives`` is supplied, it is filtered to retain only
-    atoms that are not composite heads (intersected with the legacy curated
-    set to keep file size predictable). Otherwise the rule applies directly
-    to the harvest atoms.
+    v0.3.0 rule (spec §4, scope-revision §2.2): when ``legacy_primitives``
+    is supplied (the Kangxi 214-radical source), it **overrides** the
+    atom-not-head rule — the full list is emitted to both
+    ``primitives_zh-Hans.txt`` and ``primitives_zh-Hant.txt`` (same content,
+    separate files for script isolation). The atom-not-head fallback is
+    retained for the no-source path.
 
     Caps enforced per script: ``max_primitives`` (default 214). Exceeding
     the cap raises ``SystemExit(1)`` with a clear message; the implementer
     must curate further or raise the cap explicitly.
     """
-    # Step 1: collect all atoms and all composite heads across partitions.
-    atoms: set[str] = set()
-    heads: set[str] = set()
-    for bucket_entries in buckets.values():
-        for char, dsl in bucket_entries:
-            heads.add(char)
-            if dsl:
-                atoms |= _extract_atoms(dsl)
-
-    # Step 2: primitives = atoms that are not heads.
-    raw_prims = atoms - heads
-
-    # Step 3: intersect with legacy curated set if supplied (caps growth).
     if legacy_primitives is not None:
-        raw_prims &= legacy_primitives
+        # Kangxi source overrides atom-not-head rule (spec scope-revision
+        # §2.2: "each of primitives_zh-Hans.txt and primitives_zh-Hant.txt
+        # carries the full 214-radical list"). Both scripts get the full
+        # list verbatim, sorted by codepoint for idempotency.
+        hans_prims = sorted(legacy_primitives, key=ord)
+        hant_prims = sorted(legacy_primitives, key=ord)
+    else:
+        # Step 1: collect all atoms and all composite heads across partitions.
+        atoms: set[str] = set()
+        heads: set[str] = set()
+        for bucket_entries in buckets.values():
+            for char, dsl in bucket_entries:
+                heads.add(char)
+                if dsl:
+                    atoms |= _extract_atoms(dsl)
 
-    # Step 4: partition by Hans/Hant form attribution.
-    hans_chars = _all_hans_chars(buckets)
-    hant_chars = _all_hant_chars(buckets)
-    hans_prims = sorted(
-        {c for c in raw_prims if c in hans_chars or c not in hant_chars},
-        key=ord,
-    )
-    hant_prims = sorted(
-        {c for c in raw_prims if c in hant_chars or c not in hans_chars},
-        key=ord,
-    )
+        # Step 2: primitives = atoms that are not heads.
+        raw_prims = atoms - heads
+
+        # Step 3: partition by Hans/Hant form attribution.
+        hans_chars = _all_hans_chars(buckets)
+        hant_chars = _all_hant_chars(buckets)
+        hans_prims = sorted(
+            {c for c in raw_prims if c in hans_chars or c not in hant_chars},
+            key=ord,
+        )
+        hant_prims = sorted(
+            {c for c in raw_prims if c in hant_chars or c not in hans_chars},
+            key=ord,
+        )
 
     # Step 5: enforce cap.
     for script_name, prims in (
