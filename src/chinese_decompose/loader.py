@@ -16,15 +16,14 @@ _LEGACY_FILES: tuple[str, ...] = (
 )
 
 # Per-script partition file map (relative to data dir, last-wins order).
+# v0.3.0: rare tier dropped (GF 0013-2013 only). See spec §2.
 _SCRIPT_FILES: dict[str, tuple[str, ...]] = {
     "zh-Hans": (
         "decomp_zh-Hans-general.txt",
-        "decomp_zh-Hans-rare.txt",
         "decomp_patches.txt",
     ),
     "zh-Hant": (
         "decomp_zh-Hant-general.txt",
-        "decomp_zh-Hant-rare.txt",
         "decomp_patches.txt",
     ),
     "cjk-ext": (
