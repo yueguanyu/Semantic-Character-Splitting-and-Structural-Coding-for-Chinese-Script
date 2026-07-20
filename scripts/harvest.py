@@ -259,7 +259,7 @@ def _load_existing_primitives_txt(path: Path) -> set[str]:
 
 
 def emit_tier1(output_path: Path, compose_fn) -> dict:
-    """Download IDS dataset, parse, write decomp_l1.txt and extend primitives.txt."""
+    """Download IDS dataset, parse, write decomp_l1.txt and extend primitives.txt.legacy."""
     print(f"Downloading {IDS_SOURCES['lv0']}...", file=sys.stderr)
     text = fetch_text(IDS_SOURCES["lv0"])
     print(f"  fetched {len(text.splitlines())} lines", file=sys.stderr)
@@ -309,12 +309,12 @@ def emit_tier1(output_path: Path, compose_fn) -> dict:
         c for c in refs if c not in decomposable and _is_data_char(c)
     }
 
-    # Append new leaves to primitives.txt. Per the wikimedia commons
-    # atomicity principle (§6.3 of the spec), primitives.txt is the
+    # Append new leaves to primitives.txt.legacy. Per the wikimedia commons
+    # atomicity principle (§6.3 of the spec), primitives.txt.legacy is the
     # authoritative atomicity definition — we only ADD new leaves; never
     # remove from the curated set.
     primitives_path = (
-        Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives.txt"
+        Path(__file__).parent.parent / "src" / "chinese_decompose" / "data" / "primitives.txt.legacy"
     )
     existing = _load_existing_primitives_txt(primitives_path)
     new_primitives = sorted(existing | leaves_without_decomp)
