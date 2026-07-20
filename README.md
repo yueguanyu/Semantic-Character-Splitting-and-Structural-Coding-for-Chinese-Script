@@ -82,6 +82,113 @@ python -m chinese_decompose 好 --script zh-Hant  # traditional
 python -m chinese_decompose --self-test         # coverage report
 ```
 
+## Installation
+
+```bash
+pip install cjk-semantic-split
+```
+
+From source:
+
+```bash
+git clone https://github.com/yueguanyu/Semantic-Character-Splitting-and-Structural-Coding-for-Chinese-Script.git
+cd Semantic-Character-Splitting-and-Structural-Coding-for-Chinese-Script
+pip install -e .
+```
+
+Requires Python ≥ 3.9. No third-party runtime dependencies.
+
+## Quick Start
+
+```python
+from chinese_decompose import decompose
+
+print(decompose("好"))
+# '好 [30]:女 [40]:子'
+
+print(decompose("字"))
+# '字 [10]:宀 [20]:子'
+```
+
+For traditional forms:
+
+```python
+from chinese_decompose import decompose
+print(decompose("好", script="zh-Hant"))
+```
+
+For unknown chars, raise or skip:
+
+```python
+from chinese_decompose import decompose, UnknownCharacterError
+
+try:
+    decompose("罕")  # outside GF 0013-2013
+except UnknownCharacterError:
+    print("not in dictionary")
+
+decompose("罕", strict=False)  # → '?[?]:?'
+```
+
+## API Reference
+
+### Public Symbols
+
+| Symbol | Signature | Purpose |
+|--------|-----------|---------|
+| `decompose` | `(text, *, as_tree=False, strict=True, script=None, loader=None)` | Primary API; returns DSL string or list of `DecompositionTree`. |
+| `read_structure` | `(text, *, strict=True, script=None, loader=None)` | Returns a list of `DecompositionTree` with full nested hierarchy. |
+| `make_loader` | `(*, script=None, patches_path=None)` | Construct (or return cached singleton) `Loader`. |
+| `clear_cache` | `()` | Reset all loader singletons. |
+| `get_primitives` | `(*, script=None)` | Active primitive set for `script`. |
+| `set_primitives` | `(iterable, *, script=None)` | Process-local override; test affordance. |
+| `reset_primitives` | `(*, script=None)` | Clear override(s); `script=None` clears all scripts. |
+| `is_primitive` | `(char, *, script=None)` | Primitive membership check. |
+| `get_primitive_id` | `(char, *, script=None)` | Char → 0-213 Kangxi ID; raises `ValueError` if not a Kangxi radical. |
+| `get_primitive_by_id` | `(id, *, script=None)` | ID → char; raises `ValueError` if `id ∉ [0, 213]`. |
+| `list_primitives` | `(*, script=None)` | 214 primitive chars in 康熙原序. |
+| `list_primitives_with_ids` | `(*, script=None)` | `((id, char), ...)` in 康熙原序. |
+| `encode_codec` | `(text, *, script="zh-Hans", strict=True)` | DSL → ID-based compact format. |
+| `decode_codec` | `(encoded, *, script="zh-Hans")` | ID-based → text (round-trips). |
+| `parse_dsl` | `(dsl_str)` | Parse a DSL string into a `DecompositionTree`. |
+| `serialize_tree` | `(tree)` | Serialize a `DecompositionTree` to DSL. |
+| `compose` | `(parent, child)` | Position composition operator. |
+| `DecompositionTree` | dataclass | Immutable decomposition node (char, children, position, atoms, positions). |
+
+### Codec Example
+
+```python
+from chinese_decompose import encode_codec, decode_codec
+
+encoded = encode_codec("好字")
+# '好,37,30,38,40|字,57,10,38,20'
+print(decode_codec(encoded))
+# '好字'
+```
+
+Primitive-only chars encode as the bare char (no IDs):
+
+```python
+encode_codec("木") == "木"
+```
+
+For non-strict mode on unknown chars:
+
+```python
+encode_codec("好龘", strict=False)
+# '好,37,30,38,40|?'
+```
+
+### Errors
+
+| Exception | When |
+|-----------|------|
+| `UnknownCharacterError` | `strict=True` and a char has no decomposition data. |
+| `ValueError` | Bad script name; ID out of range; malformed codec entry. |
+| `InvalidPositionCodeError` | Data file has a position outside the 2-digit valid set. |
+| `MalformedDSLParseError` | `parse_dsl` on a bad DSL string. |
+| `CompositionError` | `compose(parent, child)` for a geometrically invalid pair. |
+
 ## Scope (v0.4.0)
 
 The bundled data covers the **通用规范汉字表 (GF 0013-2013)** — 8,105 chars
