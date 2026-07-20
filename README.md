@@ -6,7 +6,7 @@
 
 ## 中文简介
 
-`cjk-semantic-split` 是一个 Python 库，用于将**任意 CJK 统一表意文字**递归拆分为原子部件，并使用 **9 宫格 2 位数字空间编码**标记每个组件的位置。
+`cjk-semantic-split` 是一个 Python 库，用于将**汉字** (通用规范汉字表 GF 0013-2013, 简体和繁体) 递归拆分为原子部件，并使用 **9 宫格 2 位数字空间编码**标记每个组件的位置。
 
 **核心特性**
 
@@ -35,7 +35,7 @@ trees = read_structure("踩")
 
 ---
 
-Recursive atomic decomposition of CJK characters with 9-grid spatial position encoding.
+Recursive atomic decomposition of 汉字 (Chinese characters, simplified and traditional) with 9-grid spatial position encoding.
 
 ```bash
 pip install cjk-semantic-split
@@ -86,7 +86,9 @@ python -m chinese_decompose --self-test         # coverage report
 
 The bundled data covers the **通用规范汉字表 (GF 0013-2013)** — 8,105 chars
 mandated by the PRC Ministry of Education for general Chinese text — and
-nothing else. CJK (中日韩) support is removed: only 汉字 简体/繁体 remain.
+nothing else. This package supports **汉字 (Chinese characters, simplified
+and traditional) only**. Japanese (仮名, 漢字), Korean (한글, 漢字), and other
+CJK region scripts are not supported.
 The primitive (基础偏旁部首) set is the canonical **康熙字典 214 部首**,
 identical in both Hans and Hant files.
 

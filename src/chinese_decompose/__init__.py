@@ -1,4 +1,4 @@
-"""chinese_decompose: recursive atomic decomposition of CJK characters."""
+"""chinese_decompose: recursive atomic decomposition of 汉字 (Chinese characters)."""
 __version__ = "0.4.0"
 
 from chinese_decompose.api import (

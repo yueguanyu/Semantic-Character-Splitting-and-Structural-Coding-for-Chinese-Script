@@ -26,8 +26,8 @@ Classification rules (spec §5.1):
      *substitute* record (e.g. ``愛\\t爱`` — 愛 is the traditional form
      whose decomposition the harvest substitutes with the simplified form).
 
-v0.3.x: cjk-ext (Japan/Korea special-use) support removed. The classifier
-emits only the two Hans/Hant partition files.
+v0.4.x: classifier emits only the two Hans/Hant partition files
+(简化/繁体 汉字 only; Japan/Korea scripts not supported).
 
 Output is **idempotent**: re-running on identical inputs yields byte-identical
 files. Entries are sorted by character codepoint before writing.

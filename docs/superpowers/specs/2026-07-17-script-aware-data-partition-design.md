@@ -1,9 +1,14 @@
 # Script-Aware Data Partition — Design
 
-**Status**: Draft (awaiting user approval)
-**Date**: 2026-07-17
+**Status**: ⚠️ Superseded (2026-07-20) — see [`2026-07-20-v040-cjk-removal.md`](2026-07-20-v040-cjk-removal.md).
+The cjk-ext partition (Japan/Korea special-use) was never populated with real
+data; v0.4.0 removed the cjk-ext script region entirely. This document is
+retained as the design-history record for the cjk-ext proposal and the
+script-aware partitioning approach. For current behavior, read the v0.4 spec.
+
+**Original Date**: 2026-07-17
 **Base spec**: [`2026-07-16-cjk-semantic-split-design.md`](2026-07-16-cjk-semantic-split-design.md)
-**Target version**: 0.3.0
+**Target version (historical)**: 0.3.0
 **License**: MIT
 **Python**: ≥ 3.9
 

@@ -15,12 +15,12 @@ from chinese_decompose.loader import make_loader
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chinese_decompose",
-        description="Decompose CJK characters into atomic primitives with spatial positions.",
+        description="Decompose 汉字 (Chinese characters) into atomic primitives with spatial positions.",
     )
     parser.add_argument(
         "chars",
         nargs="*",
-        help="One or more CJK characters to decompose. If empty, read from stdin.",
+        help="One or more 汉字 (Chinese characters) to decompose. If empty, read from stdin.",
     )
     parser.add_argument(
         "--format",

@@ -12,7 +12,7 @@ license = { file = "LICENSE" }
 authors = [
     {name = "Guanyu Yue", email = "yue.guanyu@hotmail.com"},
 ]
-keywords = ["cjk", "chinese", "decomposition", "ideograph"]
+keywords = ["chinese", "hanzi", "decomposition", "ideograph"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",

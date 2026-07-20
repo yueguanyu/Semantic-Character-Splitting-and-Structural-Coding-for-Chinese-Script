@@ -1,9 +1,13 @@
 # v0.3.0 Scope Revision — 常用汉字 Only, Primitive ≤ 300
 
-**Status**: Draft (awaiting user approval)
-**Date**: 2026-07-20
-**Amends**: [`2026-07-17-script-aware-data-partition-design.md`](2026-07-17-script-aware-data-partition-design.md)
-**Target version**: 0.3.0
+**Status**: ⚠️ Superseded by [`2026-07-20-v040-cjk-removal.md`](2026-07-20-v040-cjk-removal.md) (v0.4.0).
+The GF-0013-2013 + Kangxi 214 primitive system described here shipped in v0.3.0.
+v0.4.0 then removed the cjk-ext (Japan/Korea) partition entirely; this document
+is retained as the design-history record. For current behavior, read the v0.4 spec.
+
+**Original Date**: 2026-07-20
+**Amends (historical)**: [`2026-07-17-script-aware-data-partition-design.md`](2026-07-17-script-aware-data-partition-design.md)
+**Target version (historical)**: 0.3.0
 **License**: MIT
 **Python**: ≥ 3.9
 

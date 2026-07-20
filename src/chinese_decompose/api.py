@@ -91,7 +91,7 @@ def decompose(
     """Decompose each character in `text` and return DSL string or list of trees.
 
     Args:
-        text: String of one or more CJK characters.
+        text: String of one or more 汉字 (Chinese characters).
         as_tree: If True, return list of DecompositionTree (one per char).
                  If False (default), return the flat DSL string.
         strict: If True (default), raise UnknownCharacterError on missing data.
@@ -156,7 +156,7 @@ def read_structure(
     ``docs/component-position-encoding.md`` for the composition table.
 
     Args:
-        text: String of one or more CJK characters.
+        text: String of one or more 汉字 (Chinese characters).
         strict: If True (default), raise :class:`UnknownCharacterError` on
             missing data. If False, emit ``?[?]:?`` marker trees in place
             of unknown chars.
