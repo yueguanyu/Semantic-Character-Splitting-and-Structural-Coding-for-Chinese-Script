@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Narrow bundled data to 通用规范汉字表 (GF 0013-2013) only — drop the rare-char tier and cap primitives at 300 — so the package ships a curated 常用汉字 encoding library.
+**Goal:** Narrow bundled data to 通用规范汉字表 (GF 0013-2013) only — drop the rare-char tier and use 康熙字典 214 部首 as the primitive set — so the package ships a curated 常用汉字 encoding library.
 
-**Architecture:** Loader's `_SCRIPT_FILES` drops `*-rare.txt` paths. Classifier gains `--no-include-rare` (default) and `--max-primitives 300` flags; primitive rule becomes "atom-not-head" (a char is primitive iff it appears as an atom but never as a composite head). `scripts/harvest.py` is retargeted at `primitives.txt.legacy` so the network refresh doesn't repollute. Tests gain `test_loader_rare_removed.py` and `test_primitive_count.py`; the existing `test_partition_files_present.py` shrinks from 9 → 7.
+**Architecture:** Loader's `_SCRIPT_FILES` drops `*-rare.txt` paths. A new `data/_sources/kangxi-radicals.tsv` carries the canonical 214 modern-form Kangxi radicals. Classifier gains `--no-include-rare` (default) and `--max-primitives 214` flags; primitive rule is "atom-not-head intersected with the Kangxi 214 list" (so the cap is exactly 214 and content is authoritative). `scripts/harvest.py` is retargeted at `primitives.txt.legacy` so the network refresh doesn't repollute. Tests gain `test_loader_rare_removed.py`, `test_primitive_count.py`, and `test_kangxi_source_present.py`; the existing `test_partition_files_present.py` shrinks from 9 → 7.
 
 **Tech Stack:** Python 3.9+, pytest, hatchling. No new deps.
 
@@ -14,11 +14,12 @@
 ## Global Constraints
 
 - Bundle covers **only** GF 0013-2013 (8,105 chars). cjk-ext retains its ~28k (header-only in v0.3.0).
-- Primitive cap = 300 per script (hard limit, enforced by classify error).
+- Primitive cap = 214 per script (hard limit, enforced by classify error).
 - Loader no longer references `decomp_zh-Hans-rare.txt` or `decomp_zh-Hant-rare.txt`.
 - `decompose('字', strict=True)` for any char outside GF 0013-2013 raises `UnknownCharacterError`.
 - `scripts/harvest.py` writes `data/primitives.txt.legacy` (not `data/primitives.txt`).
 - Backwards compatibility: legacy `make_loader(l1_path=...)` still works via Task 5 fallback path with `DeprecationWarning`.
+- Primitive set is **康熙字典 214 部首** (Unicode Kangxi Radicals U+2F00–U+2FDF in modern forms). Each `primitives_<script>.txt` carries the full 214 list (Hans/Hant identical content per user's 2026-07-20 decision).
 - All new modules stay under 300 LOC. Existing modules grow modestly (≤ +50 LOC each).
 - Python ≥ 3.9 (`from __future__ import annotations` enables PEP 604 union syntax).
 
@@ -34,11 +35,12 @@
 | `README.md` | MODIFY | Reflect GF-only scope, primitive cap, data layout |
 | `tests/test_partition_files_present.py` | MODIFY | Drop 2 rare-existence tests (9 → 7) |
 | `tests/test_loader_rare_removed.py` | NEW | Chars outside GF 0013-2013 → UnknownCharacterError |
-| `tests/test_primitive_count.py` | NEW | `primitives_*.txt` ≤ 300 entries each |
+| `tests/test_primitive_count.py` | NEW | `primitives_*.txt` ≤ 214 entries each |
 | `src/chinese_decompose/data/decomp_zh-Hans-rare.txt` | DELETE | Rare tier removed |
 | `src/chinese_decompose/data/decomp_zh-Hant-rare.txt` | DELETE | Rare tier removed |
 | `src/chinese_decompose/data/decomp_zh-*-general.txt` | REGENERATE | New run with `--no-include-rare` |
-| `src/chinese_decompose/data/primitives_*.txt` | REGENERATE | New rule (atom-not-head) |
+| `src/chinese_decompose/data/primitives_*.txt` | REGENERATE | Kangxi 214 source, atom-not-head rule |
+| `data/_sources/kangxi-radicals.tsv` | NEW | 214 Kangxi radicals, modern-form chars |
 
 ---
 
@@ -102,7 +104,296 @@ git commit -m "feat(loader): drop rare tier from _SCRIPT_FILES (v0.3.0)"
 
 ---
 
-## Task 2: Classifier — New Flags and Primitive Rule
+## Task 2: Add Kangxi 214 Radicals Source File
+
+**Files:**
+- Create: `data/_sources/kangxi-radicals.tsv`
+- Test: `tests/test_kangxi_source_present.py`
+
+**Interfaces:**
+- Produces: `data/_sources/kangxi-radicals.tsv` containing exactly 214 lines, each a single modern-form Kangxi radical char (UTF-8, no header, no BOM).
+
+- [ ] **Step 1: Write the failing test**
+
+```python
+# tests/test_kangxi_source_present.py
+import pathlib
+
+DATA = pathlib.Path(__file__).resolve().parent.parent / "data" / "_sources"
+SOURCE = DATA / "kangxi-radicals.tsv"
+
+
+def test_source_exists():
+    assert SOURCE.exists()
+
+
+def test_source_has_exactly_214_chars():
+    text = SOURCE.read_text(encoding="utf-8")
+    chars = [c for c in text if not c.isspace()]
+    assert len(chars) == 214, f"expected 214 Kangxi radicals, got {len(chars)}"
+
+
+def test_source_is_modern_forms():
+    """Source contains modern-form chars (CJK Unified), not U+2F00–U+2FDF."""
+    text = SOURCE.read_text(encoding="utf-8")
+    for c in text:
+        if c.isspace():
+            continue
+        cp = ord(c)
+        # Reject Unicode Kangxi Radicals block (U+2F00–U+2FDF).
+        assert not (0x2F00 <= cp <= 0x2FDF), f"Kangxi block char found: U+{cp:04X}"
+        # Accept CJK Unified / Extensions.
+        assert (
+            0x3400 <= cp <= 0x4DBF
+            or 0x4E00 <= cp <= 0x9FFF
+            or 0x20000 <= cp <= 0x2FFFF
+        ), f"non-CJK char: U+{cp:04X}"
+
+
+def test_source_known_radicals_present():
+    text = SOURCE.read_text(encoding="utf-8")
+    for rad in ("一", "人", "口", "心", "手", "水", "火", "木", "言"):
+        assert rad in text, f"missing radical: {rad!r}"
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `cd src && python -m pytest ../tests/test_kangxi_source_present.py -v`
+Expected: 4 failures (file missing).
+
+- [ ] **Step 3: Create the source file**
+
+Create `data/_sources/kangxi-radicals.tsv` containing the canonical 214 Kangxi
+radicals in modern CJK Unified form, one per line. The full list (214 chars):
+
+```
+一
+丨
+丶
+丿
+乙
+亅
+二
+亠
+人
+儿
+入
+八
+冂
+冖
+冫
+几
+凵
+刀
+力
+勹
+匕
+匚
+匸
+十
+卜
+卩
+厂
+厶
+又
+口
+囗
+土
+士
+夂
+夊
+夕
+大
+女
+子
+宀
+寸
+小
+尢
+屮
+山
+巛
+工
+己
+巾
+干
+幺
+广
+廴
+廾
+弓
+彐
+彡
+彳
+心
+戈
+戊
+手
+支
+攴
+文
+斗
+斤
+方
+无
+日
+曰
+月
+木
+欠
+止
+歹
+殳
+毋
+比
+毛
+氏
+气
+水
+火
+爪
+父
+爻
+爿
+片
+牙
+牛
+犬
+玄
+玉
+瓜
+瓦
+甘
+生
+用
+田
+疋
+疒
+癶
+白
+皮
+皿
+目
+矛
+矢
+石
+示
+禸
+禾
+穴
+立
+竹
+米
+糸
+缶
+网
+羊
+羽
+老
+而
+耒
+耳
+聿
+肉
+臣
+自
+至
+臼
+舌
+舛
+舟
+艮
+色
+艸
+虍
+虫
+血
+行
+衣
+襾
+見
+角
+言
+谷
+豆
+豕
+豸
+貝
+赤
+走
+足
+身
+車
+辛
+辰
+辵
+邑
+酉
+釆
+里
+金
+長
+門
+阜
+隶
+隹
+雨
+靑
+非
+面
+革
+韋
+音
+頁
+風
+飛
+食
+首
+香
+馬
+骨
+高
+髟
+鬥
+鬯
+鬲
+鬼
+魚
+鳥
+鹵
+鹿
+麥
+麻
+黃
+黍
+黑
+黹
+黽
+鼎
+鼓
+鼠
+鼻
+齊
+龜
+```
+
+Use `Write` tool with this exact content (one char per line, trailing newline).
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `cd src && python -m pytest ../tests/test_kangxi_source_present.py -v`
+Expected: 4 passed.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add data/_sources/kangxi-radicals.tsv tests/test_kangxi_source_present.py
+git commit -m "data: add Kangxi 214 radicals source file (v0.3.0)"
+```
+
+---
+
+## Task 3: Classifier — New Flags and Primitive Rule
 
 **Files:**
 - Modify: `scripts/classify.py` (`_BUCKET_FILES`, `classify()`, `main()`, `_write_primitive_files`)
@@ -112,7 +403,7 @@ git commit -m "feat(loader): drop rare tier from _SCRIPT_FILES (v0.3.0)"
 - Consumes: existing `_BUCKET_FILES`, `classify()`, `main()`.
 - Produces:
   - `_BUCKET_FILES` drops rare keys.
-  - `classify(harvest_path, output_dir, *, gf_table=None, variants_path=None, primitives_path=None, include_rare=False, max_primitives=300) -> ClassifyResult`
+  - `classify(harvest_path, output_dir, *, gf_table=None, variants_path=None, primitives_path=None, include_rare=False, max_primitives=214) -> ClassifyResult`
   - `ClassifyResult` drops `hans_rare` and `hant_rare` fields (or keeps them as 0).
   - Primitive rule: char is primitive iff it appears as an atom in any partition AND is not itself a composite head.
   - `main()` adds `--include-rare/--no-include-rare` (default `--no-include-rare`) and `--max-primitives` (default `300`).
@@ -413,14 +704,14 @@ git commit -m "feat(classify): drop rare tier, add --no-include-rare and --max-p
 
 ---
 
-## Task 3: Re-run Classifier, Delete Rare Files, Verify
+## Task 4: Re-run Classifier with Kangxi Source, Delete Rare Files, Verify
 
 **Files:**
 - Modify: `src/chinese_decompose/data/` (regenerate partition files; delete rare files)
-- Verify: smoke test `decompose('好')`
+- Verify: smoke test `decompose('好')`, `decompose('罕')`, and `primitives_*.txt` count
 
 **Interfaces:**
-- Produces: 5 decomp partition files (3 active + 2 deleted), 3 primitive partition files. `decomp_zh-Hans-rare.txt` and `decomp_zh-Hant-rare.txt` removed from disk.
+- Produces: 5 decomp partition files (3 active + 2 deleted), 3 primitive partition files. `decomp_zh-Hans-rare.txt` and `decomp_zh-Hant-rare.txt` removed from disk. Each `primitives_*.txt` carries exactly 214 Kangxi radicals.
 
 - [ ] **Step 1: Run classifier with new flags**
 
@@ -431,16 +722,21 @@ python ../../scripts/classify.py \
   --input data/decomp_l1.txt.legacy \
   --output-dir data \
   --gf-table ../data/_sources/gf0013-2013.tsv \
-  --primitives data/primitives.txt.legacy
+  --primitives ../data/_sources/kangxi-radicals.tsv
 ```
 Expected output line ends with `hans_general=N hant_general=N hans_rare=0 hant_rare=0 skipped=0` and exit code 0.
 
-- [ ] **Step 2: Verify rare files were NOT created**
+- [ ] **Step 2: Verify primitive counts**
+
+Run: `cd src && wc -l data/primitives_zh-Hans.txt data/primitives_zh-Hant.txt`
+Expected: each file has 215 lines (1 header comment + 214 radical chars). Lines containing the auto-gen header start with `#`.
+
+- [ ] **Step 3: Verify rare files were NOT created**
 
 Run: `ls -l src/chinese_decompose/data/ | grep rare`
 Expected: empty (no `*-rare.txt` files).
 
-- [ ] **Step 3: Delete any pre-existing rare files**
+- [ ] **Step 4: Delete any pre-existing rare files**
 
 ```bash
 git rm src/chinese_decompose/data/decomp_zh-Hans-rare.txt 2>/dev/null || true
@@ -449,7 +745,7 @@ ls src/chinese_decompose/data/ | grep rare
 ```
 Expected: empty.
 
-- [ ] **Step 4: Smoke test**
+- [ ] **Step 5: Smoke test**
 
 Run: `cd src && python -W error::DeprecationWarning -c "from chinese_decompose import decompose; print(decompose('好'))"`
 Expected: prints `好 [30]:女 [40]:子`. No `DeprecationWarning`.
@@ -457,16 +753,16 @@ Expected: prints `好 [30]:女 [40]:子`. No `DeprecationWarning`.
 Run: `cd src && python -c "from chinese_decompose import decompose; print(decompose('罕'))"`
 Expected: raises `UnknownCharacterError` (罕 is outside GF 0013-2013).
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add scripts/classify.py src/chinese_decompose/data/
-git commit -m "data: regenerate partitions without rare tier (v0.3.0)"
+git commit -m "data: regenerate partitions with Kangxi 214 primitives (v0.3.0)"
 ```
 
 ---
 
-## Task 4: Update Existing Tests + Add Rare-Removed and Primitive-Count Tests
+## Task 5: Update Existing Tests + Add Rare-Removed and Primitive-Count Tests
 
 **Files:**
 - Modify: `tests/test_partition_files_present.py` (drop 2 rare tests)
@@ -557,7 +853,7 @@ def test_gf_char_still_resolves():
 Create the file:
 
 ```python
-"""v0.3.0: primitives_*.txt files must each have ≤ 300 entries."""
+"""v0.3.0: primitives_*.txt files must each have ≤ 214 entries."""
 import pathlib
 
 DATA = pathlib.Path(__file__).resolve().parent.parent / "src" / "chinese_decompose" / "data"
@@ -603,7 +899,7 @@ git commit -m "test(data): verify rare-tier removal and primitive cap (v0.3.0)"
 
 ---
 
-## Task 5: Retarget `scripts/harvest.py` at `primitives.txt.legacy`
+## Task 6: Retarget `scripts/harvest.py` at `primitives.txt.legacy`
 
 **Files:**
 - Modify: `scripts/harvest.py` (the `primitives.txt` write path)
@@ -642,7 +938,7 @@ git commit -m "fix(harvest): write to primitives.txt.legacy (v0.3.0)"
 
 ---
 
-## Task 6: Bump Version + Update README
+## Task 7: Bump Version + Update README
 
 **Files:**
 - Modify: `src/chinese_decompose/__init__.py` (`__version__ = "0.3.0"`)
@@ -650,7 +946,7 @@ git commit -m "fix(harvest): write to primitives.txt.legacy (v0.3.0)"
 - Modify: `README.md` (replace v0.3 description with v0.3.0 scope)
 
 **Interfaces:**
-- Produces: `__version__ == "0.3.0"`, `pyproject.toml:version == "0.3.0"`, README reflects GF-only scope and ≤ 300 primitive cap.
+- Produces: `__version__ == "0.3.0"`, `pyproject.toml:version == "0.3.0"`, README reflects GF-only scope and ≤ 214 primitive cap.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -705,7 +1001,7 @@ Edit `README.md`. Find the section that documents the data layout and replace it
 The bundled data covers the **通用规范汉字表 (GF 0013-2013)** — 8,105 chars
 mandated by the PRC Ministry of Education for general Chinese text — plus a
 CJK-extended partition (header-only in v0.3.0; populated in v0.3.1). The
-primitive (基础偏旁部首) set is capped at **300 entries** per script.
+primitive (基础偏旁部首) set is capped at **214 entries** per script.
 
 Bundled data files (`src/chinese_decompose/data/`):
 
@@ -713,7 +1009,7 @@ Bundled data files (`src/chinese_decompose/data/`):
 - `decomp_zh-Hant-general.txt` — traditional GF 0013-2013 (~8k chars)
 - `decomp_cjk-ext.txt` — JP/KR special-use (header-only in v0.3.0)
 - `decomp_patches.txt` — manual overrides (wins over all)
-- `primitives_zh-Hans.txt` / `primitives_zh-Hant.txt` — ≤ 300 each
+- `primitives_zh-Hans.txt` / `primitives_zh-Hant.txt` — ≤ 214 each
 - `primitives_cjk-ext.txt` — header-only in v0.3.0
 ```
 
@@ -740,15 +1036,15 @@ git commit -m "chore: bump to v0.3.0, document GF-only scope and primitive cap"
 
 | Spec § | Task(s) |
 |--------|---------|
-| §2.1 file layout (drop rare) | Task 1 (loader), Task 3 (delete rare files) |
-| §2.2 primitive cap (≤ 300) | Task 2 (classifier rule + cap), Task 4 (test) |
+| §2.1 file layout (drop rare) | Task 1 (loader), Task 4 (delete rare files) |
+| §2.2 primitive cap (≤ 214) | Task 2 (Kangxi source), Task 3 (classifier rule + cap), Task 5 (test) |
 | §3 loader resolution (no rare) | Task 1 |
-| §4 classify algorithm | Task 2 |
-| §5 migration path | Tasks 3, 6 |
-| §6 pipeline updates (`--no-include-rare`, `--max-primitives`) | Task 2 |
+| §4 classify algorithm | Task 3 |
+| §5 migration path | Tasks 4, 7 |
+| §6 pipeline updates (`--no-include-rare`, `--max-primitives`) | Task 3 |
 | §7 API (unchanged) | none — verification by re-running existing API tests |
-| §8 tests (loader_rare_removed, primitive_count, partition_files_present) | Task 4 |
-| §9 harvest.py retarget | Task 5 |
+| §8 tests (loader_rare_removed, primitive_count, kangxi_source_present, partition_files_present) | Tasks 2, 5 |
+| §9 harvest.py retarget | Task 6 |
 | §10 YAGNI | excluded by design |
 | §11 open questions | resolved in spec |
 
@@ -758,8 +1054,8 @@ git commit -m "chore: bump to v0.3.0, document GF-only scope and primitive cap"
 
 - `ClassifyResult` retains `hans_rare` and `hant_rare` fields (always 0 in v0.3.0) for backwards API compat — matches spec §2.1.
 - `_BUCKET_FILES` keys: only general + cjk-ext — matches `_SCRIPT_FILES` after Task 1.
-- `classify(..., include_rare=False, max_primitives=300)` matches spec §6.
-- `_write_primitive_files(..., max_primitives=300)` matches spec §4.
+- `classify(..., include_rare=False, max_primitives=214)` matches spec §6.
+- `_write_primitive_files(..., max_primitives=214)` matches spec §4.
 - All Task 4 test names match spec §8.
 
 **Open items for v0.3.1+ (out of scope):**

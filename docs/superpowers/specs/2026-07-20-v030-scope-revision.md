@@ -65,14 +65,23 @@ them. Any char outside GF 0013-2013 falls through to `UnknownCharacterError`
 | File | Coverage | Size cap |
 |------|----------|----------|
 | `primitives_zh-Hans.txt` | simplified 偏旁部首 | ≤ 300 |
-| `primitives_zh-Hant.txt` | traditional 偏旁部首 | ≤ 300 |
+| `primitives_zh-Hant.txt` | traditional 偏旁部首 | ≤ 214 |
 | `primitives_cjk-ext.txt` | JP/KR primitives | ≤ 50 (header-only in v0.3.0) |
 
-**Curated source**: derived from the existing `data/primitives.txt.legacy`
-(~1,506 entries), filtered to retain only true 偏旁部首 (radicals + sub-radicals
-+ base strokes + 1-char standalone characters that decompose to nothing).
+**Source**: 《康熙字典》214 部首 (Unicode Kangxi Radicals block U+2F00–U+2FDF)
+in their modern equivalent forms (e.g. `⼀` ↔ `一`). Per-decision 2026-07-20:
+each of `primitives_zh-Hans.txt` and `primitives_zh-Hant.txt` carries the full
+214-radical list (same content, separate files for script isolation).
 
-The filter rule (machine-applied, see §5):
+The 214-radical list is committed as `data/_sources/kangxi-radicals.tsv` (one
+modern-form char per line, UTF-8). It is **static** — it does not depend on
+harvest output — so its size is predictable and exactly 214.
+
+Primitive cap (hard limit, enforced by `classify()`):
+- Hans / Hant: **≤ 214** (one entry per Kangxi radical in modern form)
+- cjk-ext: ≤ 50 (header-only in v0.3.0)
+
+### Filter rule (machine-applied, see §5)
 
 ```
 def is_radical_or_primitive(char, harvest):
@@ -85,6 +94,11 @@ def is_radical_or_primitive(char, harvest):
 
 This drops composite standalone characters (e.g. `好`, `麻`, `采`) that
 survived in v0.3's atom-extracted set, keeping only true components.
+
+The Kangxi 214 source **overrides** the atom-not-head rule: the `classify()`
+primitive-write step takes the **intersection** of (atoms - heads) with the
+Kangxi list. This guarantees the primitive count is **at most 214** and the
+content is **exactly** the Kangxi radicals (no atom-extraction noise).
 
 ### 2.3 Dropped files
 
@@ -156,11 +170,11 @@ candidates; final list is hand-curated to ≤ 300.
 
 ### 4.1 Primitive size cap enforcement
 
-After computation, if a script's primitive list exceeds 300 entries, the
+After computation, if a script's primitive list exceeds **214** entries, the
 classifier aborts with a non-zero exit and a clear error message:
 
 ```
-ERROR: 312 primitives computed for script=zh-Hans (cap=300).
+ERROR: 312 primitives computed for script=zh-Hans (cap=214).
 Adjust _COMPOSITE_HEADS or the curated list to comply.
 ```
 
