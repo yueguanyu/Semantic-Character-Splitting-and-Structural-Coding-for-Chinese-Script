@@ -11,13 +11,13 @@ Format:
 
 Examples (Kangxi IDs: 一=0, 丨=1, ..., 女=37, 子=38, 木=91):
   encode("好")    -> "好,37,30,38,40"
-  encode("好字")  -> "好,37,30,38,40|字,57,10,38,20"
+  encode("好字")  -> "好,37,30,38,40|字,39,10,38,20"
   encode("木")    -> "木"  (primitive: no IDs)
   encode("龘", strict=False) -> "?"  (unknown)
 """
 from __future__ import annotations
 
-from chinese_decompose.api import decompose, read_structure
+from chinese_decompose.api import read_structure
 from chinese_decompose.primitives import get_primitive_id
 
 
@@ -65,7 +65,7 @@ def encode(
             char lacking data. If False, emit a single ``?`` for unknown chars.
 
     Returns:
-        A compact string of the form ``好,37,30,38,40|字,57,10,38,20``.
+        A compact string of the form ``好,37,30,38,40|字,39,10,38,20``.
 
     Raises:
         UnknownCharacterError: when ``strict=True`` and any char is unknown

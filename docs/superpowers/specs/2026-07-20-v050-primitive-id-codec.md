@@ -96,8 +96,8 @@ Examples (assuming Kangxi IDs 一=0, 丨=1, ..., 女=37, 子=38, 木=91):
 
 ```
 encode("好")    -> "好,37,30,38,40"        # 好 → 女[30] 子[40]
-encode("字")    -> "字,57,10,38,20"        # 字 → 宀[10] 子[20]
-encode("好字")  -> "好,37,30,38,40|字,57,10,38,20"
+encode("字")    -> "字,39,10,38,20"        # 字 → 宀[10] 子[20]
+encode("好字")  -> "好,37,30,38,40|字,39,10,38,20"
 encode("好", strict=False) for unknown char: "好,...|X,?,?"  -- never; unknown is `?`
 ```
 
@@ -186,7 +186,7 @@ Added at the end of API Reference:
 ```python
 from chinese_decompose.codec import encode, decode
 encoded = encode("好字")
-# '好,37,30,38,40|字,57,10,38,20'
+# '好,37,30,38,40|字,39,10,38,20'
 decode(encoded)
 # '好字'
 ```
