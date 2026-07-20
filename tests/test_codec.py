@@ -1,0 +1,76 @@
+# tests/test_codec.py
+import pytest
+
+from chinese_decompose.codec import encode, decode
+from chinese_decompose.errors import UnknownCharacterError
+
+
+def test_encode_single_char():
+    # 好 → 女[30] 子[40]; 女 ID=37, 子 ID=38 (verified via API).
+    out = encode("好")
+    parts = out.split(",")
+    assert parts[0] == "好"
+    assert int(parts[1]) == 37 and int(parts[2]) == 30
+    assert int(parts[3]) == 38 and int(parts[4]) == 40
+
+
+def test_decode_single_char():
+    # Round-trip: encode → decode → original.
+    out = encode("好")
+    assert decode(out) == "好"
+
+
+def test_encode_primitive_char():
+    # 木 is a primitive; encode emits just the char (no IDs).
+    assert encode("木") == "木"
+
+
+def test_decode_primitive_char():
+    assert decode("木") == "木"
+
+
+def test_encode_multi_char():
+    out = encode("好字")
+    assert "|" in out
+    parts = out.split("|")
+    assert len(parts) == 2
+    assert parts[0].startswith("好")
+    assert parts[1].startswith("字")
+
+
+def test_decode_multi_char():
+    out = encode("好字")
+    assert decode(out) == "好字"
+
+
+def test_encode_strict_unknown_raises():
+    with pytest.raises(UnknownCharacterError):
+        encode("龘")  # Outside GF 0013-2013.
+
+
+def test_encode_non_strict_emits_marker():
+    # Non-strict mode: unknown chars emit as literal "?".
+    out = encode("好龘", strict=False)
+    parts = out.split("|")
+    assert parts[0].startswith("好")
+    assert parts[1] == "?"
+
+
+def test_decode_unknown_marker():
+    assert decode("?") == "?"
+
+
+def test_decode_malformed_raises():
+    with pytest.raises(ValueError):
+        decode("好,abc,30")  # non-numeric ID
+
+
+def test_decode_out_of_range_id_raises():
+    with pytest.raises(ValueError):
+        decode("好,999,30")  # ID 999 out of [0, 213]
+
+
+def test_round_trip_many_chars():
+    # 旁 lacks decomposition data in GF 0013-2013; use 它 instead.
+    text = "汉字简体繁体的偏它部首"
+    assert decode(encode(text)) == text
