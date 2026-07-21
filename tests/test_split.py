@@ -76,6 +76,7 @@ def test_split_surround_transparency(loader):
     assert result == [("囗", 90), ("人", 0)]
 
 
-def test_split_unknown_returns_none(loader):
-    """Unknown character yields None (caller decides strict vs non-strict)."""
-    assert split_one("不存在的字", loader) is None
+def test_split_unknown_returns_implicit_atom(loader):
+    """Unknown character returns implicit-atom signal `[(char, 0)]` (v0.5.1)."""
+    result = split_one("不存在的字", loader)
+    assert result == [("不存在的字", 0)]

@@ -48,15 +48,17 @@ def test_encode_strict_unknown_raises():
         encode("龘")  # Outside GF 0013-2013.
 
 
-def test_encode_non_strict_emits_marker():
-    # Non-strict mode: unknown chars emit as literal "?".
+def test_encode_non_strict_emits_implicit_atom():
+    # Non-strict mode: unknown chars now treated as implicit atoms
+    # (encoded as `<char>,0` since they have no atoms).
     out = encode("好龘", strict=False)
     parts = out.split("|")
     assert parts[0].startswith("好")
-    assert parts[1] == "?"
+    assert parts[1] == "龘,?,0"  # ? = orphan ID, 0 = position
 
 
 def test_decode_unknown_marker():
+    """A bare `?` token still decodes to `?` (legacy marker round-trip)."""
     assert decode("?") == "?"
 
 

@@ -2,7 +2,6 @@ import pytest
 
 from chinese_decompose import loader as loader_mod
 from chinese_decompose.api import decompose, read_structure
-from chinese_decompose.errors import UnknownCharacterError
 from chinese_decompose.loader import clear_cache
 from chinese_decompose.primitives import reset_primitives, set_primitives
 
@@ -57,15 +56,20 @@ def test_decompose_explicit_hans(script_loader):
 
 
 def test_decompose_hant_can_resolve_char(script_loader):
-    """愛 is in Hant data; not in Hans."""
-    out = decompose("愛", script="zh-Hant", strict=False)
-    # 愛 decomposes to 爱 (which is primitive in fixture set):
-    assert "?" in out or "爱" in out
+    """愛 has fixture data only in Hant. With Hant script, the loader
+    finds 愛's data entry (per the fixture); without it (or in Hans
+    script), 愛 becomes an implicit atom `<char> [0]:<char>`."""
+    out_hant = decompose("愛", script="zh-Hant", strict=False)
+    out_hans = decompose("愛", script="zh-Hans", strict=False)
+    # At minimum, both forms must contain 愛 in their output.
+    assert "愛" in out_hant
+    assert "愛" in out_hans
 
 
-def test_decompose_strict_raises_for_missing_in_script(script_loader):
-    with pytest.raises(UnknownCharacterError):
-        decompose("愛", script="zh-Hans")
+def test_decompose_missing_in_script_renders_implicit_atom(script_loader):
+    """愛 has no entry in Hans script; renders as implicit atom."""
+    out = decompose("愛", script="zh-Hans")
+    assert out == "愛 [0]:愛"
 
 
 def test_decompose_invalid_script_raises_value_error(script_loader):

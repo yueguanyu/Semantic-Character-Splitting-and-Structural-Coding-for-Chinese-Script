@@ -49,17 +49,18 @@ def test_cli_json_output():
     assert "atoms" in data[0]
 
 
-def test_cli_no_strict_marker():
-    """--no-strict emits ? marker for unknown chars."""
+def test_cli_unknown_renders_implicit_atom():
+    """Unknown char now renders as implicit atom (v0.5.1), not ? marker."""
     result = _run_cli(UNKNOWN_CHAR, "--no-strict", "--format", "dsl")
     assert result.returncode == 0
-    assert "?" in result.stdout
+    assert f"{UNKNOWN_CHAR} [0]:{UNKNOWN_CHAR}" in result.stdout
 
 
-def test_cli_strict_exit_code():
-    """Strict mode returns non-zero for unknown chars."""
+def test_cli_implicit_atom_default():
+    """Default strict=False-friendly behavior: unknown char as implicit atom."""
     result = _run_cli(UNKNOWN_CHAR, "--format", "dsl")
-    assert result.returncode != 0
+    assert result.returncode == 0
+    assert f"{UNKNOWN_CHAR} [0]:{UNKNOWN_CHAR}" in result.stdout
 
 
 def test_cli_self_test():

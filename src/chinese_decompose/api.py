@@ -117,9 +117,16 @@ def decompose(
             continue
 
         if not flat:
-            # Primitive leaf
+            # True primitive leaf: bare char in DSL output.
             trees.append(DecompositionTree(char=char, children=()))
+        elif len(flat) == 1 and flat[0][0] == char and not is_primitive(char):
+            # Implicit atom: char has no data and is not a primitive.
+            # Emit as `<char> [0]:<char>` (self-loop at position 0).
+            leaf = DecompositionTree(char=char, children=(), position=0)
+            trees.append(DecompositionTree(char=char, children=(leaf,)))
         else:
+            # Composite with multiple atoms (or single implicit atom inside
+            # a composite context — handled by split_recursive).
             children = tuple(
                 DecompositionTree(char=atom, children=(), position=pos)
                 for atom, pos in flat
@@ -206,7 +213,9 @@ def read_structure(
         if decomp is None:
             if strict:
                 raise UnknownCharacterError(char)
-            trees.append(_marker_tree())
+            # Implicit atom: char has no data, render as self-loop at position 0.
+            leaf = DecompositionTree(char=char, children=(), position=0)
+            trees.append(DecompositionTree(char=char, children=(leaf,)))
             continue
         trees.append(_build_node(char, composed_position=None, loader=loader))
     return trees

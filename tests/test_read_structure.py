@@ -99,12 +99,14 @@ def test_read_structure_strict_raises(fixture_loader):
         read_structure("不存在的字", loader=fixture_loader)
 
 
-def test_read_structure_non_strict_marker(fixture_loader):
-    """Non-strict mode emits a marker tree ?[?]:? for unknown chars."""
+def test_read_structure_non_strict_implicit_atom(fixture_loader):
+    """Non-strict mode emits an implicit-atom tree `<char> [0]:<char>` for unknown chars."""
     trees = read_structure("好不踩", strict=False, loader=fixture_loader)
     assert len(trees) == 3
-    # Middle tree is the marker
-    assert trees[1].char == "?"
+    # Middle tree is the implicit atom for 不
+    assert trees[1].char == "不"
+    assert trees[1].atoms == ("不",)
+    assert trees[1].positions == (0,)
 
 
 def test_read_structure_equivalent_to_decompose_as_tree(fixture_loader):

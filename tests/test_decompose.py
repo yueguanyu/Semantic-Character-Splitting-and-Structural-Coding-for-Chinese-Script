@@ -5,7 +5,6 @@ from chinese_decompose.api import (
     decompose,
     DecompositionTree,
 )
-from chinese_decompose.errors import UnknownCharacterError
 from chinese_decompose.loader import make_loader, clear_cache
 from chinese_decompose.primitives import set_primitives, reset_primitives
 
@@ -71,17 +70,16 @@ def test_decompose_as_tree_returns_list(fixture_loader):
     assert trees[0].char == "踩"
 
 
-def test_decompose_strict_raises_on_unknown(fixture_loader):
-    """Strict mode raises UnknownCharacterError."""
-    with pytest.raises(UnknownCharacterError):
-        decompose("不存在的字", loader=fixture_loader)
+def test_decompose_implicit_atom(fixture_loader):
+    """Unknown chars render as implicit atoms `<char> [0]:<char>` (v0.5.1)."""
+    assert decompose("龘", loader=fixture_loader) == "龘 [0]:龘"
 
 
-def test_decompose_non_strict_marker(fixture_loader):
-    """Non-strict mode returns ? marker for unknown chars."""
-    result = decompose("好不存的字踩", strict=False, loader=fixture_loader)
-    # The marker emits `?[?]:?` for unknown chars
-    assert "?" in result
+def test_decompose_implicit_atom_in_stream(fixture_loader):
+    """Mixed known + unknown chars: known decompose, unknown is implicit atom."""
+    result = decompose("好龘字", strict=False, loader=fixture_loader)
+    assert "好 [30]:女 [40]:子" in result
+    assert "龘 [0]:龘" in result
 
 
 def test_decompose_surround_preserved(fixture_loader):
