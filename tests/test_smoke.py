@@ -5,7 +5,7 @@ def test_package_imports():
     """Verify the package and version are importable."""
     import chinese_decompose
 
-    assert chinese_decompose.__version__ == "0.5.1"
+    assert chinese_decompose.__version__ == "0.6.0"
 
 
 def test_pytest_runs():

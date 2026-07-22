@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cjk-semantic-split"
-version = "0.5.1"
+version = "0.6.0"
 description = "Recursive atomic decomposition of 汉字 (Chinese characters) with 9-grid 2-digit spatial encoding, distinguishing simplified and traditional forms. 将汉字递归拆解为原子部件，并在 9 宫格 2 位数字空间编码中标记每个组件的位置。"
 readme = "README.md"
 requires-python = ">=3.9"

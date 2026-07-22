@@ -28,17 +28,13 @@ from chinese_decompose.structures import (
 
 
 def test_valid_positions_count():
-    """All 22 valid 2-digit position codes are exposed."""
-    assert len(VALID_POSITIONS) == 22
+    """v0.6.0: VALID_POSITIONS includes all 0-99 (100 values)."""
+    assert len(VALID_POSITIONS) == 100
 
 
 def test_valid_positions_contents():
-    """Specific 2-digit codes from spec §2.1 must be in the set."""
-    expected = {0, 10, 20, 30, 40, 50, 60, 70, 80,
-                14, 16, 34, 36,
-                90, 91, 92, 93, 94, 95, 96, 97, 99}
-    # NOTE: 98 not exposed by named constant (semantics TBD per spec)
-    assert expected == VALID_POSITIONS
+    """v0.6.0: all integers 0-99 are valid position codes."""
+    assert VALID_POSITIONS == set(range(100))
 
 
 def test_atomic_positions_are_in_set():

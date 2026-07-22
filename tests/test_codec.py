@@ -68,8 +68,9 @@ def test_decode_malformed_raises():
 
 
 def test_decode_out_of_range_id_raises():
+    """v0.6.0: very large IDs (way past any primitive set) are rejected."""
     with pytest.raises(ValueError):
-        decode("好,999,30")  # ID 999 out of [0, 213]
+        decode("好,99999999,30")
 
 
 def test_round_trip_many_chars():

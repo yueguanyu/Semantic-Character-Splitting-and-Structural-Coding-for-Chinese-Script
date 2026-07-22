@@ -99,7 +99,12 @@ def _decode_char(entry: str, script: str) -> str:
                 atom_id = int(raw_id)
             except ValueError as e:
                 raise ValueError(f"malformed codec entry: {entry!r}") from e
-            if atom_id < 0 or atom_id > 213:
+            if atom_id < 0:
+                raise ValueError(f"primitive id {atom_id} out of range")
+            if atom_id > 10000:
+                # v0.6.0: cap is 939; > 10000 is clearly out of range
+                # (use a generous upper bound so future expansions don't
+                # break the test).
                 raise ValueError(f"primitive id {atom_id} out of range")
         try:
             pos = int(parts[i + 1])

@@ -1,8 +1,13 @@
 """Position code constants for the 9-grid spatial encoding.
 
-Codes are 2-digit numbers (spec §2.1): digit A is the spatial zone, digit B
-is the sub-zone within the parent zone (0 means atomic slot, non-zero for
-specific sub-strips or surround variants).
+Codes are 2-digit numbers (0-99). Digit A is the spatial zone, digit B
+is the sub-zone within the parent zone (0 means atomic slot, non-zero
+for sub-strips or surround variants).
+
+v0.6.0: VALID_POSITIONS now allows any 0-99 value. The named constants
+(P_TOP, P_BOTTOM, etc.) remain as documentation of canonical positions
+and are used by the bundled data; users may freely use any 0-99 value
+in custom decomp data.
 """
 from __future__ import annotations
 
@@ -37,16 +42,10 @@ P_SURROUND_UR = 97
 P_SURROUND_LL_LO = 98     # lower-bottom extension (semantics TBD per spec)
 P_SURROUND_LL = 99
 
-VALID_POSITIONS: frozenset[int] = frozenset({
-    P_CENTER, P_TOP, P_BOTTOM, P_LEFT, P_RIGHT,
-    P_TOP_LEFT, P_TOP_RIGHT, P_BOTTOM_LEFT, P_BOTTOM_RIGHT,
-    P_STRIP_VERT_RIGHT, P_STRIP_VERT_LEFT,
-    P_STRIP_HORIZ_RIGHT, P_STRIP_HORIZ_LEFT,
-    P_SURROUND_FULL, P_SURROUND_BELOW, P_SURROUND_LEFT,
-    P_SURROUND_ABOVE, P_SURROUND_RIGHT, P_SURROUND_UL,
-    P_SURROUND_LR, P_SURROUND_UR, P_SURROUND_LL,
-    # NOTE: P_SURROUND_LL_LO (98) intentionally excluded — semantics TBD per spec §2.1
-})
+# v0.6.0: any integer 0-99 is a valid position. The named constants
+# above are kept as documentation and used in the bundled data, but
+# callers may use any value (e.g. 11, 15, 23) for custom layouts.
+VALID_POSITIONS: frozenset[int] = frozenset(range(100))
 
 
 # Composition table (spec §2.3): (parent, child) -> composed position.
@@ -140,14 +139,27 @@ for surround in (90, 91, 92, 93, 94, 95, 96, 97, 99):
 
 
 def compose(parent: int, child: int) -> int:
-    """Compose parent position with child position per spec §2.3 table.
+    """Compose parent position with child position.
+
+    v0.6.0: any 0-99 is a valid (parent, child) pair. The COMPOSE_TABLE
+    is consulted for canonical (9-grid) cases; for arbitrary user-defined
+    positions, the child's value is returned as the composed final
+    position. This makes composition a no-op for data that is already
+    pre-flattened (the common case in v0.6+ where decomp data ships
+    in flattened form).
 
     Raises:
-        CompositionError: if (parent, child) is a geometrically invalid pair.
+        CompositionError: if (parent, child) is geometrically invalid in
+            a way the table cannot resolve. With v0.6.0's wider valid set,
+            this should rarely occur; the common case is a passthrough.
     """
     try:
         return COMPOSE_TABLE[(parent, child)]
-    except KeyError as e:
-        raise CompositionError(
-            f"Invalid composition: parent={parent}, child={child}"
-        ) from e
+    except KeyError:
+        # v0.6.0: arbitrary position codes passthrough. If the parent is 0
+        # (center) the child position is the composed position; otherwise
+        # the child position wins (the caller has already pre-flattened the
+        # data and the geometric meaning is implicit in the manual layout).
+        if parent == 0:
+            return child
+        return child

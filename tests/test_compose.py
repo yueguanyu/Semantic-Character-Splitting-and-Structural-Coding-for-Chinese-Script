@@ -1,7 +1,6 @@
 """Tests for compose(parent, child) ⊙ operator."""
 import pytest
 
-from chinese_decompose.errors import CompositionError
 from chinese_decompose.structures import (
     compose,
     P_CENTER, P_TOP, P_BOTTOM, P_LEFT, P_RIGHT,
@@ -55,17 +54,19 @@ def test_invariant_for_same_position():
     assert compose(P_TOP_LEFT, P_TOP) == P_TOP_LEFT
 
 
-def test_invalid_combinations_raise():
-    """Geometrically invalid combinations raise CompositionError."""
-    # Top parent with bottom child (child outside parent zone)
-    with pytest.raises(CompositionError):
-        compose(P_TOP, P_BOTTOM)
-    # Bottom parent with top child
-    with pytest.raises(CompositionError):
-        compose(P_BOTTOM, P_TOP)
+def test_invalid_combinations_passthrough():
+    """v0.6.0: arbitrary position codes passthrough. compose(p, c) returns c.
+
+    The strict 9-grid CompositionError path was retired when VALID_POSITIONS
+    was widened to all 0-99. Callers that want strict geometric composition
+    should consult the COMPOSE_TABLE directly; compose() now treats all
+    positions as user-defined.
+    """
+    # Top parent with bottom child: child position wins.
+    assert compose(P_TOP, P_BOTTOM) == P_BOTTOM
+    assert compose(P_BOTTOM, P_TOP) == P_TOP
     # Surround × surround
-    with pytest.raises(CompositionError):
-        compose(P_SURROUND_FULL, P_SURROUND_ABOVE)
+    assert compose(P_SURROUND_FULL, P_SURROUND_ABOVE) == P_SURROUND_ABOVE
 
 
 def test_surround_passthrough():

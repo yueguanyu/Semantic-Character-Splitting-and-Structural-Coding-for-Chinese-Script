@@ -13,23 +13,38 @@ def _script_primitive_path(script: str) -> Path:
     return _DATA_DIR / f"primitives_{script}.txt"
 
 
-def _load_primitives_file(path: Path) -> frozenset[str]:
+def _load_primitives_file(path: Path) -> list[str]:
+    """Return primitives in the order they appear in the file.
+
+    v0.6.0: the primitive set now includes all atoms in the decomp
+    data (not just the 214 Kangxi radicals), and the file order
+    determines primitive IDs. So we return an ordered list rather
+    than a frozenset.
+    """
     if not path.exists() or path.stat().st_size == 0:
-        return frozenset()
+        return []
     chars: list[str] = []
+    seen: set[str] = set()
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        if len(line) == 1:
+        if len(line) == 1 and line not in seen:
             chars.append(line)
-    return frozenset(chars)
+            seen.add(line)
+    return chars
 
 
 # default[script] computed once at import; override[script] mutable per process.
-_DEFAULT: dict[str, frozenset[str]] = {
+# Stored as an ordered list (preserving file order) wrapped in a frozenset
+# for fast membership checks; the list is the source of truth for ID
+# assignment.
+_DEFAULT_LIST: dict[str, list[str]] = {
     script: _load_primitives_file(_script_primitive_path(script))
     for script in ("zh-Hans", "zh-Hant")
+}
+_DEFAULT: dict[str, frozenset[str]] = {
+    script: frozenset(chars) for script, chars in _DEFAULT_LIST.items()
 }
 _OVERRIDE: dict[str, frozenset[str] | None] = {
     script: None for script in ("zh-Hans", "zh-Hant")
@@ -76,19 +91,23 @@ def reset_primitives(*, script: str | None = None) -> None:
     _OVERRIDE[s] = None
 
 
-# --- Primitive ID lookups (Kangxi 214, 0-indexed) ---
+# --- Primitive ID lookups (v0.6.0: file-order IDs) ---
 
-_ID_LOOKUP: dict[str, frozenset[str]] = {
-    script: {char: i for i, char in enumerate(sorted(_DEFAULT[script], key=ord))}
-    for script in _DEFAULT
+# IDs are assigned in the order primitives appear in the primitives file
+# (typically: first the 214 Kangxi radicals in 康熙原序, then any extras
+# in codepoint order). The lookup dict is built once at module import
+# time using _DEFAULT_LIST (the file order).
+_ID_LOOKUP: dict[str, dict[str, int]] = {
+    script: {char: i for i, char in enumerate(_DEFAULT_LIST[script])}
+    for script in _DEFAULT_LIST
 }
 
 
 def get_primitive_id(char: str, *, script: str | None = None) -> int:
-    """Return the 0-indexed Kangxi ID of `char` in the script's primitive set.
+    """Return the 0-indexed ID of `char` in the script's primitive set.
 
-    The ID is the index of `char` in the script's primitive set sorted by
-    codepoint (matches the order in `data/_sources/kangxi-radicals.tsv`).
+    IDs are assigned by file order: the first primitive in
+    `primitives_<script>.txt` is ID 0, the next is ID 1, etc.
 
     Raises:
         ValueError: if `char` is not in the script's primitive set.
@@ -105,34 +124,24 @@ def get_primitive_id(char: str, *, script: str | None = None) -> int:
 def get_primitive_by_id(id: int, *, script: str | None = None) -> str:
     """Return the primitive char at the given 0-indexed ID.
 
-    Raises:
-        ValueError: if `id` is not in `[0, 213]`.
+    v0.6.0: ID range is `[0, len(primitives) - 1]`.
     """
-    if not isinstance(id, int) or id < 0 or id > 213:
-        raise ValueError(f"primitive id {id!r} out of range [0, 213]")
     s = normalize_script(script)
-    lookup = _ID_LOOKUP[s]
-    # Find the char whose ID == id (the lookup is keyed by char; reverse iterate).
-    for char, cid in lookup.items():
-        if cid == id:
-            return char
-    # Should never happen if the lookup was built from a 214-entry set.
-    raise ValueError(f"primitive id {id!r} not found for script={s!r}")
+    if not isinstance(id, int) or id < 0 or id >= len(_DEFAULT_LIST[s]):
+        raise ValueError(
+            f"primitive id {id!r} out of range [0, {len(_DEFAULT_LIST[s]) - 1}]"
+        )
+    return _DEFAULT_LIST[s][id]
 
 
 def list_primitives(*, script: str | None = None) -> tuple[str, ...]:
-    """Return the script's primitive set in Kangxi 康熙字典 original order.
-
-    The order matches the lines in `data/_sources/kangxi-radicals.tsv`
-    (line N+1 → ID N, 0-indexed).
-    """
-    s = normalize_script(script)
-    pairs = sorted(_ID_LOOKUP[s].items(), key=lambda kv: kv[1])
-    return tuple(char for char, _ in pairs)
+    """Return the script's primitive set in file order."""
+    return tuple(_DEFAULT_LIST[normalize_script(script)])
 
 
 def list_primitives_with_ids(*, script: str | None = None) -> tuple[tuple[int, str], ...]:
-    """Return the script's primitive set as (id, char) pairs in Kangxi order."""
-    s = normalize_script(script)
-    pairs = sorted(_ID_LOOKUP[s].items(), key=lambda kv: kv[1])
-    return tuple((cid, char) for char, cid in pairs)
+    """Return the script's primitive set as (id, char) pairs in file order."""
+    return tuple(
+        (i, char)
+        for i, char in enumerate(_DEFAULT_LIST[normalize_script(script)])
+    )
